@@ -28,8 +28,9 @@ or deleted. Enable the shared release freeze with the first release workflow.
 
 `pnpm test` scans the tests against the [shared rules](https://github.com/MaudeCode/.github/blob/main/CI.md#test-checks),
 runs the Node tests in `scripts/**/*.test.cjs` once, then checks each case
-in `coverage/tooling.xml` against the 30-second budget. A missing or empty
-report fails the check. The pre-push hook runs `pnpm check` for tooling changes.
+against the 30-second budget. Each run writes its own temporary JUnit report
+and removes it after validation. A missing or empty report fails the check.
+The pre-push hook runs `pnpm check` for tooling changes.
 
 Use the shared selector with synthetic paths in [routing tests](../scripts/ci-routing.test.cjs).
 Assert its selection directly. Keep fixtures local, restore modified globals
