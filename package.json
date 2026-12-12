@@ -1,0 +1,11 @@
+{
+  "name": "xenon-design-workspace",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "check": "git diff-tree --root --first-parent -m -r --check HEAD"
+  },
+  "devDependencies": {
+    "@maudecode/ci": "github:MaudeCode/.github#cd78a61ec61b239cee64ad8bc734dcd79a70eea5"
+  }
+}

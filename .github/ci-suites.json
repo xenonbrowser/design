@@ -1,0 +1,8 @@
+{
+  "suites": {
+    "tooling": { "prePush": ["pnpm check"] }
+  },
+  "rules": [
+    { "paths": ["**", ".github/**", ".githooks/**"], "suites": "*" }
+  ]
+}
