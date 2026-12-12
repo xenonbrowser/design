@@ -1,8 +1,11 @@
 {
   "suites": {
-    "tooling": { "prePush": ["pnpm check"] }
+    "tooling": { "prePush": ["pnpm check"] },
+    "dependencies": {}
   },
   "rules": [
-    { "paths": ["**", ".github/**", ".githooks/**"], "suites": "*" }
+    { "paths": [".github/workflows/**", ".github/ci-suites.json", "package.json", "pnpm-lock.yaml", ".node-version", "pnpm-workspace.yaml", ".npmrc"], "suites": "*" },
+    { "paths": ["*.md", "docs/**/*.md"], "suites": [] },
+    { "paths": [".github/test-rules/**", ".github/test-durations.json", ".githooks/**", "scripts/**"], "suites": ["tooling"] }
   ]
 }

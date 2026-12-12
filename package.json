@@ -3,9 +3,11 @@
   "private": true,
   "packageManager": "pnpm@12.16.1",
   "scripts": {
-    "check": "git diff-tree --root --first-parent -m -r --check HEAD"
+    "check": "git diff-tree --root --first-parent -m -r --check HEAD && pnpm test",
+    "test": "pnpm run test:rules && node scripts/test-tooling.mjs",
+    "test:rules": "maudecode-ci rules --config .github/test-rules/tooling.json"
   },
   "devDependencies": {
-    "@maudecode/ci": "github:MaudeCode/.github#cd78a61ec61b239cee64ad8bc734dcd79a70eea5"
+    "@maudecode/ci": "github:MaudeCode/.github#ad461cc2a9f5d660903b1e3abc6bd37776ac4a8f"
   }
 }
