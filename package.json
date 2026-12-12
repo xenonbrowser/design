@@ -3,9 +3,13 @@
   "private": true,
   "packageManager": "pnpm@12.16.1",
   "scripts": {
-    "check": "git diff-tree --root --first-parent -m -r --check HEAD"
+    "check": "git diff-tree --root --first-parent -m -r --check HEAD && pnpm test",
+    "test": "pnpm run test:rules && pnpm run test:tooling && pnpm run test:durations",
+    "test:rules": "maudecode-ci rules --config .github/test-rules/tooling.json",
+    "test:tooling": "mkdir -p coverage && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=coverage/tooling.xml 'scripts/**/*.test.cjs'",
+    "test:durations": "maudecode-ci test-durations --config .github/test-durations.json coverage/tooling.xml"
   },
   "devDependencies": {
-    "@maudecode/ci": "github:MaudeCode/.github#cd78a61ec61b239cee64ad8bc734dcd79a70eea5"
+    "@maudecode/ci": "github:MaudeCode/.github#ad461cc2a9f5d660903b1e3abc6bd37776ac4a8f"
   }
 }

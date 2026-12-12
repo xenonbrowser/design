@@ -56,6 +56,7 @@ jobs:
     outputs:
       suites: ${{ steps.suites.outputs.suites }}
       tooling: ${{ steps.suites.outputs.tooling }}
+      dependencies: ${{ steps.suites.outputs.dependencies }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,35 +64,60 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - id: suites
-        uses: MaudeCode/.github/actions/ci-suites@cd78a61ec61b239cee64ad8bc734dcd79a70eea5
+        uses: MaudeCode/.github/actions/ci-suites@ad461cc2a9f5d660903b1e3abc6bd37776ac4a8f
+      - name: Check whitespace across the selected change
+        env:
+          BASE: ${{ steps.suites.outputs.base }}
+          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ -n "$BASE" ]]; then
+            git diff --check "$BASE" "$TIP"
+          else
+            git diff-tree --root --first-parent -m -r --check "$TIP"
+          fi
 
   tooling:
-    name: tooling / repository checks
+    name: tooling / test rules, routing and durations
     needs: changes
     if: needs.changes.outputs.tooling == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - run: pnpm test
+
+  dependencies:
+    name: dependencies / pnpm audit
+    needs: changes
+    if: needs.changes.outputs.dependencies == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - run: pnpm audit --audit-level high
 
   gate:
     name: CI Gate
-    needs: [changes, tooling]
+    needs: [changes, tooling, dependencies]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: MaudeCode/.github/actions/ci-gate@cd78a61ec61b239cee64ad8bc734dcd79a70eea5
+      - uses: MaudeCode/.github/actions/ci-gate@ad461cc2a9f5d660903b1e3abc6bd37776ac4a8f
         with:
           needs: ${{ toJSON(needs) }}
           selected: ${{ needs.changes.outputs.suites }}
+          jobs: '{"tooling":["tooling"],"dependencies":["dependencies"]}'

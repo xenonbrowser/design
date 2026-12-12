@@ -1,0 +1,7 @@
+{
+  "extends": "@maudecode/ci/rules/test-rules.base.json",
+  "root": "../..",
+  "roots": ["scripts"],
+  "filePattern": "\\.test\\.cjs$",
+  "baseline": ".github/test-rules/tooling-baseline.json"
+}
