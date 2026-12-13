@@ -20,8 +20,8 @@ checks. Preview a branch with `pnpm exec maudecode-ci suites --base origin/main 
 CI combines paths across the pull request or since the last successful push
 to main. It checks whitespace even on documentation changes. A manual run or
 an unavailable comparison runs both suites and checks the tip commit.
-CI Gate requires successful selection and every selected job. Review Gate
-and resolved conversations are also required. Version tags cannot be moved
+CI Gate requires successful selection and every selected job. Resolved
+conversations are also required. Version tags cannot be moved
 or deleted. Enable the shared release freeze with the first release workflow.
 
 ## Tooling tests
