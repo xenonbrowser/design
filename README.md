@@ -20,7 +20,17 @@ Stylesheets declare `@layer xenon.tokens, xenon.base, xenon.controls;` so consum
 
 ## Pinning and installing
 
-Both `xenonbrowser/browser` and `xenonbrowser/sync` can depend directly on a full, immutable 40-character Git commit SHA with no registry credentials, postinstall build scripts, or published npm release:
+Both `xenonbrowser/browser` and `xenonbrowser/sync` can install `@xenonbrowser/design` from the public npm registry (`@xenonbrowser` organization):
+
+```json
+{
+  "dependencies": {
+    "@xenonbrowser/design": "0.1.0"
+  }
+}
+```
+
+Consumers can also depend directly on a full, immutable 40-character Git commit SHA with no registry credentials, postinstall build scripts, or published npm release:
 
 ```json
 {
@@ -30,7 +40,7 @@ Both `xenonbrowser/browser` and `xenonbrowser/sync` can depend directly on a ful
 }
 ```
 
-Alternatively, a consumer can install a reproducible release archive (`xenonbrowser-design-<version>.tgz`) attached to a GitHub Release and verify it against the accompanying `.tgz.sha256` and `.manifest.json`. Source pins and release archives expose the exact same `exports` map and files.
+Alternatively, a consumer can install the reproducible release archive (`xenonbrowser-design-<version>.tgz`) attached to a GitHub Release and verify it against the accompanying `.tgz.sha256` and `.manifest.json`. Source pins, GitHub Release archives, and published npm tarballs expose the exact same `exports` map and files.
 
 ## Usage examples
 
@@ -59,7 +69,7 @@ Local consumer fixtures in `tests/fixtures/` exercise both static and Vite build
 ## Compatibility, rollback, and notices
 
 - **Compatibility and releases:** See [docs/releases.md](docs/releases.md) for the versioning contract, archive verification, and owner-dispatched tag-last release workflow.
-- **Rollback:** Consumers update and roll back independently by reverting the 40-character commit SHA (or archive URL) in `package.json`, regenerating `pnpm-lock.yaml`, and re-running consumer checks.
+- **Rollback:** Consumers update and roll back independently by reverting the `@xenonbrowser/design` version, 40-character commit SHA, or archive URL in `package.json`, regenerating `pnpm-lock.yaml`, and re-running consumer checks.
 - **Notices:** See [NOTICE.md](NOTICE.md) for asset provenance and redistribution terms. Every packaged archive ships `NOTICE.md`.
 
 ## Contributing

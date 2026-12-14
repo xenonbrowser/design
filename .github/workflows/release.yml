@@ -128,12 +128,64 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
 
-  release:
-    name: Tag and publish GitHub release
+  publish-npm:
+    name: Publish package to npm
     needs: [preflight, freeze, package]
     if: >-
       ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.freeze.result == 'success' &&
       needs.package.result == 'success' }}
+    runs-on: ubuntu-24.04
+    environment: npm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.sha }}
+          sparse-checkout: |
+            .node-version
+            scripts/publish-npm.mjs
+            scripts/verify-package-archive.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xenon-design-package
+          path: dist/release
+      - name: Verify archive and publish to npm with provenance
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          COMMIT_SHA: ${{ needs.preflight.outputs.sha }}
+          PRERELEASE: ${{ needs.preflight.outputs.prerelease }}
+        run: |
+          node scripts/verify-package-archive.mjs \
+            "dist/release/xenonbrowser-design-${VERSION}.tgz" \
+            --manifest "dist/release/xenonbrowser-design-${VERSION}.manifest.json" \
+            --sha256 "dist/release/xenonbrowser-design-${VERSION}.tgz.sha256" \
+            --version "$VERSION" \
+            --commit "$COMMIT_SHA"
+          args=(
+            "dist/release/xenonbrowser-design-${VERSION}.tgz"
+            --version "$VERSION"
+            --commit "$COMMIT_SHA"
+            --provenance
+          )
+          if [[ "$PRERELEASE" == "true" ]]; then
+            args+=(--prerelease)
+          fi
+          node scripts/publish-npm.mjs "${args[@]}"
+
+  release:
+    name: Tag and publish GitHub release
+    needs: [preflight, freeze, package, publish-npm]
+    if: >-
+      ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.freeze.result == 'success' &&
+      needs.package.result == 'success' && needs.publish-npm.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -172,7 +224,7 @@ jobs:
 
   thaw:
     name: Thaw workflow changes
-    needs: [freeze, release]
+    needs: [freeze, publish-npm, release]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

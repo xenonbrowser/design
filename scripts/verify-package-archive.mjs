@@ -178,13 +178,18 @@ if (!existsSync(join(pkgDir, "package.json"))) {
   throw new Error("Archive is missing package/package.json");
 }
 
-/** @type {{ name?: string; version?: string; private?: boolean; dependencies?: Record<string, string>; scripts?: Record<string, string>; exports?: Record<string, unknown> }} */
+/** @type {{ name?: string; version?: string; private?: boolean; publishConfig?: { access?: string }; dependencies?: Record<string, string>; scripts?: Record<string, string>; exports?: Record<string, unknown> }} */
 const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
 if (pkg.name !== PACKAGE_NAME) {
   throw new Error(`Unexpected archived package name: ${String(pkg.name)}`);
 }
 if (pkg.private === true) {
   throw new Error("Archived package.json must not be private");
+}
+if (pkg.publishConfig?.access !== "public") {
+  throw new Error(
+    `Archived package.json must set publishConfig.access to "public", got ${String(pkg.publishConfig?.access)}`,
+  );
 }
 if (values.version && pkg.version !== values.version) {
   throw new Error(`Archived package version mismatch: expected ${values.version}, got ${String(pkg.version)}`);

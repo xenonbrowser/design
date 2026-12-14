@@ -23,6 +23,7 @@ interface WorkflowJob {
   name?: string;
   needs?: string | string[];
   if?: string;
+  environment?: string | { name?: string };
   uses?: string;
   with?: Record<string, unknown>;
   permissions?: Record<string, string>;
@@ -83,7 +84,7 @@ describe("release and CI workflow contracts", () => {
 
     const jobs = release.jobs ?? {};
     expect(Object.keys(jobs)).toEqual(
-      expect.arrayContaining(["preflight", "freeze", "verify", "package", "release", "thaw"]),
+      expect.arrayContaining(["preflight", "freeze", "verify", "package", "publish-npm", "release", "thaw"]),
     );
 
     const preflightStep = jobs.preflight?.steps?.find((s) =>
@@ -114,9 +115,31 @@ describe("release and CI workflow contracts", () => {
       "release-tag must never run before packaging completes",
     ).toBe(false);
 
-    expect(normalizeNeeds(jobs.release?.needs)).toEqual(expect.arrayContaining(["preflight", "freeze", "package"]));
+    expect(normalizeNeeds(jobs["publish-npm"]?.needs)).toEqual(
+      expect.arrayContaining(["preflight", "freeze", "package"]),
+    );
+    expect(jobs["publish-npm"]?.environment).toBe("npm");
+    expect(jobs["publish-npm"]?.permissions?.contents).toBe("read");
+    expect(jobs["publish-npm"]?.permissions?.["id-token"]).toBe("write");
+    const publishCheckout = jobs["publish-npm"]?.steps?.find((s) => s.uses?.startsWith("actions/checkout@"));
+    expect(publishCheckout?.with?.ref).toBe("${{ needs.preflight.outputs.sha }}");
+    const publishSetupNode = jobs["publish-npm"]?.steps?.find((s) => s.uses?.startsWith("actions/setup-node@"));
+    expect(publishSetupNode?.with?.["registry-url"]).toBeUndefined();
+    const publishStep = jobs["publish-npm"]?.steps?.find((s) => s.run?.includes("scripts/publish-npm.mjs"));
+    expect(publishStep?.run).toContain("scripts/verify-package-archive.mjs");
+    expect(publishStep?.run).toContain('--commit "$COMMIT_SHA"');
+    expect(publishStep?.run).toContain("--provenance");
+    expect(
+      jobs["publish-npm"]?.steps?.some((s) => s.uses?.startsWith("MaudeCode/.github/actions/release-tag@")),
+      "release-tag must never run before npm publication completes",
+    ).toBe(false);
+
+    expect(normalizeNeeds(jobs.release?.needs)).toEqual(
+      expect.arrayContaining(["preflight", "freeze", "package", "publish-npm"]),
+    );
     expect(jobs.release?.if).toContain("!failure() && !cancelled()");
     expect(jobs.release?.if).toContain("needs.package.result == 'success'");
+    expect(jobs.release?.if).toContain("needs.publish-npm.result == 'success'");
     expect(jobs.release?.permissions?.contents).toBe("write");
     const tagStepIndex = (jobs.release?.steps ?? []).findIndex((s) =>
       s.uses?.startsWith("MaudeCode/.github/actions/release-tag@"),
@@ -128,7 +151,7 @@ describe("release and CI workflow contracts", () => {
     expect(jobs.release?.steps?.[ghReleaseStepIndex]?.run).toContain("--verify-tag");
     expect(jobs.release?.steps?.[ghReleaseStepIndex]?.run).toContain("--draft=false");
 
-    expect(normalizeNeeds(jobs.thaw?.needs)).toEqual(expect.arrayContaining(["freeze", "release"]));
+    expect(normalizeNeeds(jobs.thaw?.needs)).toEqual(expect.arrayContaining(["freeze", "publish-npm", "release"]));
     expect(jobs.thaw?.if).toBe("always()");
     const thawStep = jobs.thaw?.steps?.find((s) => s.uses?.startsWith("MaudeCode/.github/actions/release-freeze@"));
     expect(thawStep?.with?.mode).toBe("end");

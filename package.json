@@ -19,12 +19,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/xenonbrowser/design.git"
+    "url": "git+https://github.com/xenonbrowser/design.git"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "packageManager": "pnpm@12.16.1",
   "scripts": {
-    "check": "git diff-tree --root --first-parent -m -r --check HEAD && pnpm run lint && pnpm run fmt:check && pnpm run typecheck && pnpm test && pnpm run pack:verify",
-    "check:design": "pnpm run lint && pnpm run fmt:check && pnpm run typecheck && pnpm run test:design && pnpm run pack:verify",
+    "check": "git diff-tree --root --first-parent -m -r --check HEAD && pnpm run lint && pnpm run fmt:check && pnpm run typecheck && pnpm test && pnpm run pack:verify && pnpm run publish:dry-run",
+    "check:design": "pnpm run lint && pnpm run fmt:check && pnpm run typecheck && pnpm run test:design && pnpm run pack:verify && pnpm run publish:dry-run",
     "check:tooling": "pnpm run lint && pnpm run fmt:check && pnpm run typecheck && pnpm run test:tooling",
     "lint": "oxlint --deny-warnings src scripts tests",
     "fmt": "oxfmt src scripts tests",
@@ -35,7 +38,8 @@
     "test:rules:tooling": "maudecode-ci rules --config .github/test-rules/tooling.json",
     "test:design": "node scripts/test-design.mjs",
     "pack:archive": "node scripts/pack-package.mjs",
-    "pack:verify": "node scripts/pack-package.mjs --verify"
+    "pack:verify": "node scripts/pack-package.mjs --verify",
+    "publish:dry-run": "node scripts/publish-npm.mjs --dry-run"
   },
   "devDependencies": {
     "@maudecode/ci": "github:MaudeCode/.github#88ab830303615839f65ac076a09fb9b9779679cb",

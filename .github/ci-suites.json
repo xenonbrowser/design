@@ -24,7 +24,12 @@
     { "paths": ["NOTICE.md", "src/**", "tests/**"], "suites": ["design"] },
     { "paths": ["*.md", "docs/**/*.md"], "suites": [] },
     {
-      "paths": ["scripts/pack-package.mjs", "scripts/verify-package-archive.mjs", "scripts/test-design.mjs"],
+      "paths": [
+        "scripts/pack-package.mjs",
+        "scripts/publish-npm.mjs",
+        "scripts/verify-package-archive.mjs",
+        "scripts/test-design.mjs"
+      ],
       "suites": ["design", "tooling"]
     },
     { "paths": [".github/test-rules/**", ".github/test-durations.json", ".githooks/**", "scripts/**"], "suites": ["tooling"] }
