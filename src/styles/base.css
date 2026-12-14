@@ -1,0 +1,25 @@
+@layer xenon.base {
+  [data-xn-surface] {
+    font-family: var(--xn-font-sans);
+    color: var(--xn-color-text);
+    background-color: var(--xn-color-surface);
+  }
+
+  [data-xn-surface="patterned"] {
+    background-image: url("../assets/surface-grid.svg");
+    background-repeat: repeat;
+    background-size: 24px 24px;
+  }
+
+  [data-xn-surface] :focus-visible {
+    outline: none;
+    box-shadow: var(--xn-focus-ring);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-xn-surface],
+    [data-xn-surface] * {
+      scroll-behavior: auto;
+    }
+  }
+}

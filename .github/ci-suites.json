@@ -1,11 +1,32 @@
 {
   "suites": {
-    "tooling": { "prePush": ["pnpm check"] },
+    "design": { "prePush": ["pnpm run check:design"] },
+    "tooling": { "prePush": ["pnpm run check:tooling"] },
     "dependencies": {}
   },
   "rules": [
-    { "paths": [".github/workflows/**", ".github/ci-suites.json", "package.json", "pnpm-lock.yaml", ".node-version", "pnpm-workspace.yaml", ".npmrc"], "suites": "*" },
+    {
+      "paths": [
+        ".github/workflows/**",
+        ".github/ci-suites.json",
+        "package.json",
+        "pnpm-lock.yaml",
+        ".node-version",
+        "pnpm-workspace.yaml",
+        ".npmrc",
+        ".oxlintrc.json",
+        ".oxfmtrc.json",
+        "tsconfig.json",
+        "vitest.config.ts"
+      ],
+      "suites": "*"
+    },
+    { "paths": ["NOTICE.md", "src/**", "tests/**"], "suites": ["design"] },
     { "paths": ["*.md", "docs/**/*.md"], "suites": [] },
+    {
+      "paths": ["scripts/pack-package.mjs", "scripts/verify-package-archive.mjs", "scripts/test-design.mjs"],
+      "suites": ["design", "tooling"]
+    },
     { "paths": [".github/test-rules/**", ".github/test-durations.json", ".githooks/**", "scripts/**"], "suites": ["tooling"] }
   ]
 }

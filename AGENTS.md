@@ -1,15 +1,19 @@
 # Agent instructions
 
-Before editing, read and apply the [shared working agreement](https://github.com/MaudeCode/.github/blob/main/REPOSITORIES.md#agent-instructions).
+Before editing anything, read and apply the
+[working agreement](https://github.com/MaudeCode/.github/blob/main/REPOSITORIES.md#working-agreement). This file adds
+only what is local to this repository. A change to a shared rule goes to that page, not here.
 
-Use Kanvil project `XDES`. Apply each affected scope as a native scope and a label.
+**Tracker.** Kanvil project `XDES`. Apply each affected scope as a native scope and a label:
+- `design`: the framework-independent `@xenon/design` package (`src/`), tokens, themes, controls, bundled assets,
+  notices, consumer fixtures, and package tests.
+- `tooling`: repository setup, CI, release workflows, packaging scripts, test rules, and contributor documentation.
 
-- `design` covers the framework-independent package, tokens, themes, controls and bundled assets.
-- `showcase` covers the reference website and its examples.
-- `tooling` covers repository setup, CI, release workflows, checks and contributor documentation.
+**Package rules.** Keep shared styles and static assets in `@xenon/design` (`src/`) with source-ready exports and zero
+browser runtime dependencies, postinstall builds, remote font services, or telemetry. Keep product behavior, framework
+bindings, account state, and analytics out of the package. Keep usage examples in package documentation and local test
+fixtures (`tests/fixtures/`).
 
-Keep shared styles and assets in the package. Examples and consumers import them.
-Keep product behavior, account state and analytics out of the package.
-
-Run `pnpm install --frozen-lockfile` and `pnpm check`. Enable the local hook with
-`git config core.hooksPath .githooks`. See [validation](docs/testing.md).
+**Validation.** Run `pnpm install --frozen-lockfile`, enable the shared pre-push hook with
+`git config core.hooksPath .githooks`, and run `pnpm check`. See [docs/testing.md](docs/testing.md) and
+[docs/releases.md](docs/releases.md).
