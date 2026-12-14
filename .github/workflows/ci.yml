@@ -5,6 +5,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      sha:
+        description: The commit to test; empty for the caller's.
+        type: string
+        default: ""
+      suites:
+        description: The suites to run as a JSON list, such as ["design"], in place of the router's selection.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -54,27 +64,64 @@ jobs:
       contents: read
       actions: read # a push compares with the last commit this workflow passed on
     outputs:
-      suites: ${{ steps.suites.outputs.suites }}
-      tooling: ${{ steps.suites.outputs.tooling }}
-      dependencies: ${{ steps.suites.outputs.dependencies }}
+      suites: ${{ steps.suites.outputs.suites || steps.given.outputs.suites }}
+      design: ${{ steps.suites.outputs.design || steps.given.outputs.design }}
+      tooling: ${{ steps.suites.outputs.tooling || steps.given.outputs.tooling }}
+      dependencies: ${{ steps.suites.outputs.dependencies || steps.given.outputs.dependencies }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.sha }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
       - id: suites
-        uses: MaudeCode/.github/actions/ci-suites@ad461cc2a9f5d660903b1e3abc6bd37776ac4a8f
+        if: inputs.suites == ''
+        uses: MaudeCode/.github/actions/ci-suites@88ab830303615839f65ac076a09fb9b9779679cb
+      - id: given
+        if: inputs.suites != ''
+        shell: bash
+        env:
+          SUITES: ${{ inputs.suites }}
+        run: |
+          jq -r --argjson given "$SUITES" '
+            .suites | keys_unsorted as $all
+            | if ($given | type) != "array" or ($given | length) == 0 then error("suites is a non-empty JSON list")
+              elif ($given - $all | length) > 0 then error("not a suite in ci-suites.json: \($given - $all | join(", "))")
+              else ($all[] as $s | "\($s)=\($given | any(.[]; . == $s))"), "suites=\($given | tojson)"
+              end' .github/ci-suites.json | tee -a "$GITHUB_OUTPUT"
       - name: Check whitespace across the selected change
         env:
           BASE: ${{ steps.suites.outputs.base }}
-          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+          TIP: ${{ inputs.sha || github.event.pull_request.head.sha || github.sha }}
         run: |
           if [[ -n "$BASE" ]]; then
             git diff --check "$BASE" "$TIP"
           else
             git diff-tree --root --first-parent -m -r --check "$TIP"
           fi
+
+  design:
+    name: design / lint, format, types, tests and pack
+    needs: changes
+    if: needs.changes.outputs.design == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:design
 
   tooling:
     name: tooling / test rules, routing and durations
@@ -83,19 +130,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - &pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - &node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version-file: .node-version
-          cache: pnpm
+      - *checkout
+      - *pnpm
+      - *node
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - run: pnpm run check:tooling
 
   dependencies:
     name: dependencies / pnpm audit
@@ -111,13 +150,13 @@ jobs:
 
   gate:
     name: CI Gate
-    needs: [changes, tooling, dependencies]
+    needs: [changes, design, tooling, dependencies]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: MaudeCode/.github/actions/ci-gate@ad461cc2a9f5d660903b1e3abc6bd37776ac4a8f
+      - uses: MaudeCode/.github/actions/ci-gate@88ab830303615839f65ac076a09fb9b9779679cb
         with:
           needs: ${{ toJSON(needs) }}
           selected: ${{ needs.changes.outputs.suites }}
-          jobs: '{"tooling":["tooling"],"dependencies":["dependencies"]}'
+          jobs: '{"design":["design"],"tooling":["tooling"],"dependencies":["dependencies"]}'

@@ -3,11 +3,28 @@ const { test } = require("node:test");
 const { select } = require("@maudecode/ci/lib/suites.js");
 const config = require("../.github/ci-suites.json");
 
-const all = ["tooling", "dependencies"];
+const all = ["design", "tooling", "dependencies"];
 const suites = (...paths) => select(config, paths).selected;
 
 test("documentation alone needs no dependency install or audit", () => {
-  assert.deepEqual(suites("README.md", "AGENTS.md", "docs/testing.md"), []);
+  assert.deepEqual(suites("README.md", "AGENTS.md", "docs/testing.md", "docs/releases.md"), []);
+});
+
+test("package source, notices, and design tests only run the design suite", () => {
+  for (const path of [
+    "src/styles/index.css",
+    "src/assets/surface-grid.svg",
+    "tests/package-contract.test.ts",
+    "NOTICE.md",
+  ]) {
+    assert.deepEqual(suites(path), ["design"], path);
+  }
+});
+
+test("packaging and design runner scripts run both design and tooling suites", () => {
+  for (const path of ["scripts/pack-package.mjs", "scripts/verify-package-archive.mjs", "scripts/test-design.mjs"]) {
+    assert.deepEqual(suites(path), ["design", "tooling"], path);
+  }
 });
 
 test("a tooling change still runs its tests alongside documentation", () => {
@@ -15,13 +32,31 @@ test("a tooling change still runs its tests alongside documentation", () => {
 });
 
 test("test policies and hooks only run the tooling suite", () => {
-  for (const path of [".github/test-rules/tooling.json", ".github/test-durations.json", ".githooks/pre-push"]) {
+  for (const path of [
+    ".github/test-rules/tooling.json",
+    ".github/test-rules/design.json",
+    ".github/test-durations.json",
+    ".githooks/pre-push",
+  ]) {
     assert.deepEqual(suites(path), ["tooling"], path);
   }
 });
 
 test("shared workflow and toolchain changes check every suite", () => {
-  for (const path of [".github/workflows/ci.yml", ".github/ci-suites.json", "package.json", "pnpm-lock.yaml", ".node-version"]) {
+  for (const path of [
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/release-freeze.yml",
+    ".github/ci-suites.json",
+    "package.json",
+    "pnpm-lock.yaml",
+    ".node-version",
+    "pnpm-workspace.yaml",
+    "tsconfig.json",
+    "vitest.config.ts",
+    ".oxlintrc.json",
+    ".oxfmtrc.json",
+  ]) {
     assert.deepEqual(suites(path), all, path);
   }
 });

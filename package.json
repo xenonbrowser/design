@@ -1,13 +1,50 @@
 {
-  "name": "xenon-design-workspace",
-  "private": true,
+  "name": "@xenonbrowser/design",
+  "version": "0.1.0",
+  "description": "Framework-independent CSS tokens, themes, controls and static assets for Xenon Browser and Xenon Sync.",
+  "type": "module",
+  "sideEffects": ["**/*.css"],
+  "files": ["src/styles/**/*.css", "src/assets/**/*", "src/index.js", "src/index.d.ts", "NOTICE.md", "README.md"],
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./styles": "./src/styles/index.css",
+    "./styles/index.css": "./src/styles/index.css",
+    "./styles/tokens.css": "./src/styles/tokens.css",
+    "./styles/base.css": "./src/styles/base.css",
+    "./assets/*": "./src/assets/*",
+    "./package.json": "./package.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xenonbrowser/design.git"
+  },
   "packageManager": "pnpm@12.16.1",
   "scripts": {
-    "check": "git diff-tree --root --first-parent -m -r --check HEAD && pnpm test",
-    "test": "pnpm run test:rules && node scripts/test-tooling.mjs",
-    "test:rules": "maudecode-ci rules --config .github/test-rules/tooling.json"
+    "check": "git diff-tree --root --first-parent -m -r --check HEAD && pnpm run lint && pnpm run fmt:check && pnpm run typecheck && pnpm test && pnpm run pack:verify",
+    "check:design": "pnpm run lint && pnpm run fmt:check && pnpm run typecheck && pnpm run test:design && pnpm run pack:verify",
+    "check:tooling": "pnpm run lint && pnpm run fmt:check && pnpm run typecheck && pnpm run test:tooling",
+    "lint": "oxlint --deny-warnings src scripts tests",
+    "fmt": "oxfmt src scripts tests",
+    "fmt:check": "oxfmt --check src scripts tests",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run test:tooling && pnpm run test:design",
+    "test:tooling": "pnpm run test:rules:tooling && node scripts/test-tooling.mjs",
+    "test:rules:tooling": "maudecode-ci rules --config .github/test-rules/tooling.json",
+    "test:design": "node scripts/test-design.mjs",
+    "pack:archive": "node scripts/pack-package.mjs",
+    "pack:verify": "node scripts/pack-package.mjs --verify"
   },
   "devDependencies": {
-    "@maudecode/ci": "github:MaudeCode/.github#ad461cc2a9f5d660903b1e3abc6bd37776ac4a8f"
+    "@maudecode/ci": "github:MaudeCode/.github#88ab830303615839f65ac076a09fb9b9779679cb",
+    "@types/node": "^26.6.12",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }

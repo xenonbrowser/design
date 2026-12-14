@@ -1,11 +1,66 @@
-# Xenon Design
+# Xenon Design (`@xenonbrowser/design`)
 
-Xenon Design is the shared visual language for Xenon Browser and Xenon Sync.
-The package and component reference are in development.
+`@xenonbrowser/design` is the versioned, framework-independent CSS and static asset package shared by Xenon Browser and Xenon Sync.
 
-The static website and the React dashboard will use the same CSS variables,
-control styles, typography and assets. Each site and extension will bundle its
-own pinned copy so a self-hosted installation can run independently.
+Each consumer bundles its own pinned copy so public sites, self-hosted dashboards, and extensions run offline with zero remote font hosts, CDN loaders, telemetry, or browser runtime dependencies.
+
+## Public interface
+
+| Export | Target | Purpose |
+| --- | --- | --- |
+| `@xenonbrowser/design` | `src/index.js` / `src/index.d.ts` | Pure-ESM metadata constants (`PACKAGE_NAME`, `CSS_LAYERS`, `STYLE_EXPORTS`, `ASSET_EXPORTS`, `EXPORTS`). |
+| `@xenonbrowser/design/styles` | `src/styles/index.css` | Default CSS entry point declaring cascade layers and importing tokens and base styles. |
+| `@xenonbrowser/design/styles/index.css` | `src/styles/index.css` | Explicit `.css` path for bundlers and static build pipelines. |
+| `@xenonbrowser/design/styles/tokens.css` | `src/styles/tokens.css` | CSS custom properties inside `@layer xenon.tokens`. |
+| `@xenonbrowser/design/styles/base.css` | `src/styles/base.css` | Scoped `[data-xn-surface]` foundation rules inside `@layer xenon.base`. |
+| `@xenonbrowser/design/assets/*` | `src/assets/*` | Packaged static assets (for example `@xenonbrowser/design/assets/surface-grid.svg`). |
+| `@xenonbrowser/design/package.json` | `package.json` | Package identity, version, and export map for tooling checks. |
+
+Stylesheets declare `@layer xenon.tokens, xenon.base, xenon.controls;` so consumers can override tokens or layer local styles predictably without a global reset.
+
+## Pinning and installing
+
+Both `xenonbrowser/browser` and `xenonbrowser/sync` can depend directly on a full, immutable 40-character Git commit SHA with no registry credentials, postinstall build scripts, or published npm release:
+
+```json
+{
+  "dependencies": {
+    "@xenonbrowser/design": "github:xenonbrowser/design#<40-char-commit-sha>"
+  }
+}
+```
+
+Alternatively, a consumer can install a reproducible release archive (`xenonbrowser-design-<version>.tgz`) attached to a GitHub Release and verify it against the accompanying `.tgz.sha256` and `.manifest.json`. Source pins and release archives expose the exact same `exports` map and files.
+
+## Usage examples
+
+### Vite or bundler consumer
+
+Import the stylesheet in your application entry point and apply the scoped surface attribute:
+
+```ts
+import "@xenonbrowser/design/styles/index.css";
+```
+
+```html
+<main data-xn-surface="patterned">...</main>
+```
+
+### Static HTML consumer
+
+Resolve the packaged stylesheet and assets from `node_modules/@xenonbrowser/design` during the static site build, copy `styles/` and `assets/` side by side into the static output directory so relative `url("../assets/...")` paths stay local, and link the stylesheet:
+
+```html
+<link rel="stylesheet" href="./vendor/xenon-design/styles/index.css" />
+```
+
+Local consumer fixtures in `tests/fixtures/` exercise both static and Vite builds in isolated directories without access to the parent repository checkout.
+
+## Compatibility, rollback, and notices
+
+- **Compatibility and releases:** See [docs/releases.md](docs/releases.md) for the versioning contract, archive verification, and owner-dispatched tag-last release workflow.
+- **Rollback:** Consumers update and roll back independently by reverting the 40-character commit SHA (or archive URL) in `package.json`, regenerating `pnpm-lock.yaml`, and re-running consumer checks.
+- **Notices:** See [NOTICE.md](NOTICE.md) for asset provenance and redistribution terms. Every packaged archive ships `NOTICE.md`.
 
 ## Contributing
 
@@ -17,4 +72,4 @@ git config core.hooksPath .githooks
 pnpm check
 ```
 
-See [validation](docs/testing.md) and the [working agreement](AGENTS.md).
+See [docs/testing.md](docs/testing.md) and [AGENTS.md](AGENTS.md).

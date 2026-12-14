@@ -1,39 +1,56 @@
 # Design checks
 
 Use the Node version in `.node-version` and the pnpm version in `package.json`.
-Run `pnpm install --frozen-lockfile` and enable the shared pre-push hook with
-`git config core.hooksPath .githooks`. Run `pnpm check` for the current commit's
-whitespace and tooling tests. Run `pnpm audit --audit-level high` to check
-the lockfile, including development dependencies.
+The repository uses a pinned pnpm workspace with TypeScript 7 (`tsc`), Vitest, `oxlint`, `oxfmt`, and `@maudecode/ci`.
+
+```sh
+pnpm install --frozen-lockfile
+git config core.hooksPath .githooks
+pnpm check
+```
+
+Run `pnpm audit --audit-level high` to check the lockfile, including development dependencies.
 
 ## What runs
 
-[Suite selection](../.github/ci-suites.json) drives both CI and the fast local
-checks. Preview a branch with `pnpm exec maudecode-ci suites --base origin/main --merge-base --explain`.
+[Suite selection](../.github/ci-suites.json) drives CI and the pre-push hook. Preview a branch with
+`pnpm exec maudecode-ci suites --base origin/main --merge-base --explain`.
 
 | Changed paths | Suites |
 | --- | --- |
-| Root Markdown and Markdown under `docs/` | Neither |
-| Scripts, hooks, test rules or duration limits | Tooling |
-| Workflows, suite selection, Node or pnpm inputs, or an unknown path | Tooling and dependency audit |
+| Root Markdown (`README.md`, `AGENTS.md`) and `docs/**/*.md` | Neither |
+| `NOTICE.md`, `src/**`, `tests/**` | `design` |
+| Packaging and design test runner scripts (`scripts/pack-package.mjs`, `scripts/verify-package-archive.mjs`, `scripts/test-design.mjs`) | `design` and `tooling` |
+| Other scripts, hooks, test rules, or duration limits | `tooling` |
+| Workflows, suite selection, toolchain configs, Node or pnpm inputs, or an unknown path | `design`, `tooling`, and `dependencies` |
 
-CI combines paths across the pull request or since the last successful push
-to main. It checks whitespace even on documentation changes. A manual run or
-an unavailable comparison runs both suites and checks the tip commit.
-CI Gate requires successful selection and every selected job. Resolved
-conversations are also required. Version tags cannot be moved
-or deleted. Enable the shared release freeze with the first release workflow.
+CI combines paths across the pull request or since the last successful push to `main`. It checks whitespace even on
+documentation changes. A manual run or an unavailable comparison runs every suite and checks the tip commit.
+`CI Gate` requires successful selection and every selected job. `release-freeze` blocks workflow-file pull requests
+while a release runs. Version tags cannot be moved or deleted.
 
-## Tooling tests
+## Suite commands
 
-`pnpm test` scans the tests against the [shared rules](https://github.com/MaudeCode/.github/blob/main/CI.md#test-checks),
-runs the Node tests in `scripts/**/*.test.cjs` once, then checks each case
-against the 30-second budget. Each run writes its own temporary JUnit report
-and removes it after validation. A missing or empty report fails the check.
-The pre-push hook runs `pnpm check` for tooling changes.
+- `pnpm run check:design` — runs `oxlint --deny-warnings`, `oxfmt --check`, `tsc --noEmit`, `pnpm run test:design`
+  (shared test rules, Vitest with JUnit duration check), and `pnpm run pack:verify` (deterministic archive build and
+  verification).
+- `pnpm run check:tooling` — runs `oxlint --deny-warnings`, `oxfmt --check`, `tsc --noEmit`, and `pnpm run test:tooling`
+  (shared test rules, Node routing tests, and duration check).
+- `pnpm check` — checks commit whitespace on `HEAD`, then runs lint, format, typecheck, both test suites, and
+  `pack:verify`.
 
-Use the shared selector with synthetic paths in [routing tests](../scripts/ci-routing.test.cjs).
-Assert its selection directly. Keep fixtures local, restore modified globals
-with the test context, and use Node's mock timers for clock-dependent work.
-Avoid sleeps, elapsed-time assertions and retries. Split a slow case by the
-behavior it proves. The baseline starts empty.
+## Shared test rules and budgets
+
+Both `pnpm run test:tooling` and `pnpm run test:design` scan tests against the
+[shared rules](https://github.com/MaudeCode/.github/blob/main/CI.md#test-checks) before running tests once and checking
+every case against `.github/test-durations.json` (30-second budget per test). Each runner creates its own disposable
+temp directory (`mkdtempDisposableSync`) for its JUnit report so concurrent local runs and pre-push checks do not
+collide. A missing or empty report fails the check.
+
+- Keep fixtures local under `tests/fixtures/` and copy or extract them into `mkdtempDisposableSync` temp directories
+  outside the checkout so consumer tests cannot resolve files from the parent repository.
+- Use Node's mock timers (`vi.useFakeTimers()` or `node:test` mock timers) for clock-dependent logic. Avoid sleeps,
+  elapsed-time assertions, and retries.
+- Restore any modified globals or environment state in the test's teardown.
+- Use the shared selector with synthetic paths in [scripts/ci-routing.test.cjs](../scripts/ci-routing.test.cjs).
+- Keep baselines in `.github/test-rules/tooling-baseline.json` and `.github/test-rules/design-baseline.json` empty.

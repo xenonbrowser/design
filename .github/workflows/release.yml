@@ -1,0 +1,186 @@
+name: Release
+run-name: Release ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version to release, such as v1.2.3
+        required: true
+        type: string
+      sha:
+        description: Full SHA of the commit to release; empty for the head of main
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
+      sha: ${{ steps.check.outputs.sha }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+      verified: ${{ steps.check.outputs.verified }}
+      missing: ${{ steps.missing.outputs.suites }}
+    steps:
+      - id: check
+        uses: MaudeCode/.github/actions/release-preflight@88ab830303615839f65ac076a09fb9b9779679cb
+        with:
+          tag: ${{ inputs.tag }}
+          sha: ${{ inputs.sha }}
+          checks: |
+            ci.yml: design / *
+            ci.yml: tooling / *
+            ci.yml: dependencies / *
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.check.outputs.sha }}
+          sparse-checkout: .github/ci-suites.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - id: missing
+        shell: bash
+        env:
+          CHECKS: ${{ steps.check.outputs.checks }}
+        run: |
+          jq -r --argjson checks "$CHECKS" '
+            "suites=\([.suites | keys_unsorted[] | select($checks["ci.yml: \(.) / *"] != true)] | tojson)"
+          ' .github/ci-suites.json | tee -a "$GITHUB_OUTPUT"
+
+  freeze:
+    name: Freeze workflow changes
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+      pull-requests: read
+      actions: read
+    steps:
+      - uses: MaudeCode/.github/actions/release-freeze@88ab830303615839f65ac076a09fb9b9779679cb
+        with:
+          mode: start
+
+  verify:
+    name: Verify uncached CI suites
+    needs: preflight
+    if: needs.preflight.outputs.missing != '[]'
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/ci.yml
+    with:
+      sha: ${{ needs.preflight.outputs.sha }}
+      suites: ${{ needs.preflight.outputs.missing }}
+
+  package:
+    name: Build and verify package archive
+    needs: [preflight, freeze, verify]
+    if: >-
+      ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.freeze.result == 'success' &&
+      (needs.verify.result == 'success' || needs.verify.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build deterministic release package archive
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          COMMIT_SHA: ${{ needs.preflight.outputs.sha }}
+        run: |
+          node scripts/pack-package.mjs \
+            --version "$VERSION" \
+            --commit "$COMMIT_SHA" \
+            --out-dir dist/release
+          node scripts/verify-package-archive.mjs \
+            "dist/release/xenonbrowser-design-${VERSION}.tgz" \
+            --manifest "dist/release/xenonbrowser-design-${VERSION}.manifest.json" \
+            --sha256 "dist/release/xenonbrowser-design-${VERSION}.tgz.sha256" \
+            --version "$VERSION" \
+            --commit "$COMMIT_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xenon-design-package
+          path: dist/release/*
+          if-no-files-found: error
+
+  release:
+    name: Tag and publish GitHub release
+    needs: [preflight, freeze, package]
+    if: >-
+      ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.freeze.result == 'success' &&
+      needs.package.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xenon-design-package
+          path: dist/release
+      - uses: MaudeCode/.github/actions/release-tag@88ab830303615839f65ac076a09fb9b9779679cb
+        with:
+          tag: ${{ inputs.tag }}
+          sha: ${{ needs.preflight.outputs.sha }}
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PRERELEASE: ${{ needs.preflight.outputs.prerelease }}
+        run: |
+          if is_draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            gh release upload "$TAG" dist/release/* --repo "$GITHUB_REPOSITORY" --clobber
+            if [[ "$is_draft" == true ]]; then
+              edit_flags=(--draft=false --verify-tag)
+              if [[ "$PRERELEASE" == true ]]; then
+                edit_flags+=(--prerelease)
+              fi
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" "${edit_flags[@]}"
+            fi
+          else
+            flags=(--verify-tag --generate-notes)
+            if [[ "$PRERELEASE" == true ]]; then
+              flags+=(--prerelease)
+            fi
+            gh release create "$TAG" dist/release/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+          fi
+
+  thaw:
+    name: Thaw workflow changes
+    needs: [freeze, release]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+      pull-requests: read
+      actions: read
+    steps:
+      - uses: MaudeCode/.github/actions/release-freeze@88ab830303615839f65ac076a09fb9b9779679cb
+        with:
+          mode: end
