@@ -1,5 +1,5 @@
-import "@xenon/design/styles/index.css";
-import { ASSET_EXPORTS, PACKAGE_NAME, STYLE_EXPORTS } from "@xenon/design";
+import "@xenonbrowser/design/styles/index.css";
+import { ASSET_EXPORTS, PACKAGE_NAME, STYLE_EXPORTS } from "@xenonbrowser/design";
 
 const root = document.querySelector("#app");
 if (root) {

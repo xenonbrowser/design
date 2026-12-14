@@ -1,6 +1,6 @@
-# Xenon Design (`@xenon/design`)
+# Xenon Design (`@xenonbrowser/design`)
 
-`@xenon/design` is the versioned, framework-independent CSS and static asset package shared by Xenon Browser and Xenon Sync.
+`@xenonbrowser/design` is the versioned, framework-independent CSS and static asset package shared by Xenon Browser and Xenon Sync.
 
 Each consumer bundles its own pinned copy so public sites, self-hosted dashboards, and extensions run offline with zero remote font hosts, CDN loaders, telemetry, or browser runtime dependencies.
 
@@ -8,13 +8,13 @@ Each consumer bundles its own pinned copy so public sites, self-hosted dashboard
 
 | Export | Target | Purpose |
 | --- | --- | --- |
-| `@xenon/design` | `src/index.js` / `src/index.d.ts` | Pure-ESM metadata constants (`PACKAGE_NAME`, `CSS_LAYERS`, `STYLE_EXPORTS`, `ASSET_EXPORTS`, `EXPORTS`). |
-| `@xenon/design/styles` | `src/styles/index.css` | Default CSS entry point declaring cascade layers and importing tokens and base styles. |
-| `@xenon/design/styles/index.css` | `src/styles/index.css` | Explicit `.css` path for bundlers and static build pipelines. |
-| `@xenon/design/styles/tokens.css` | `src/styles/tokens.css` | CSS custom properties inside `@layer xenon.tokens`. |
-| `@xenon/design/styles/base.css` | `src/styles/base.css` | Scoped `[data-xn-surface]` foundation rules inside `@layer xenon.base`. |
-| `@xenon/design/assets/*` | `src/assets/*` | Packaged static assets (for example `@xenon/design/assets/surface-grid.svg`). |
-| `@xenon/design/package.json` | `package.json` | Package identity, version, and export map for tooling checks. |
+| `@xenonbrowser/design` | `src/index.js` / `src/index.d.ts` | Pure-ESM metadata constants (`PACKAGE_NAME`, `CSS_LAYERS`, `STYLE_EXPORTS`, `ASSET_EXPORTS`, `EXPORTS`). |
+| `@xenonbrowser/design/styles` | `src/styles/index.css` | Default CSS entry point declaring cascade layers and importing tokens and base styles. |
+| `@xenonbrowser/design/styles/index.css` | `src/styles/index.css` | Explicit `.css` path for bundlers and static build pipelines. |
+| `@xenonbrowser/design/styles/tokens.css` | `src/styles/tokens.css` | CSS custom properties inside `@layer xenon.tokens`. |
+| `@xenonbrowser/design/styles/base.css` | `src/styles/base.css` | Scoped `[data-xn-surface]` foundation rules inside `@layer xenon.base`. |
+| `@xenonbrowser/design/assets/*` | `src/assets/*` | Packaged static assets (for example `@xenonbrowser/design/assets/surface-grid.svg`). |
+| `@xenonbrowser/design/package.json` | `package.json` | Package identity, version, and export map for tooling checks. |
 
 Stylesheets declare `@layer xenon.tokens, xenon.base, xenon.controls;` so consumers can override tokens or layer local styles predictably without a global reset.
 
@@ -25,12 +25,12 @@ Both `xenonbrowser/browser` and `xenonbrowser/sync` can depend directly on a ful
 ```json
 {
   "dependencies": {
-    "@xenon/design": "github:xenonbrowser/design#<40-char-commit-sha>"
+    "@xenonbrowser/design": "github:xenonbrowser/design#<40-char-commit-sha>"
   }
 }
 ```
 
-Alternatively, a consumer can install a reproducible release archive (`xenon-design-<version>.tgz`) attached to a GitHub Release and verify it against the accompanying `.tgz.sha256` and `.manifest.json`. Source pins and release archives expose the exact same `exports` map and files.
+Alternatively, a consumer can install a reproducible release archive (`xenonbrowser-design-<version>.tgz`) attached to a GitHub Release and verify it against the accompanying `.tgz.sha256` and `.manifest.json`. Source pins and release archives expose the exact same `exports` map and files.
 
 ## Usage examples
 
@@ -39,7 +39,7 @@ Alternatively, a consumer can install a reproducible release archive (`xenon-des
 Import the stylesheet in your application entry point and apply the scoped surface attribute:
 
 ```ts
-import "@xenon/design/styles/index.css";
+import "@xenonbrowser/design/styles/index.css";
 ```
 
 ```html
@@ -48,7 +48,7 @@ import "@xenon/design/styles/index.css";
 
 ### Static HTML consumer
 
-Resolve the packaged stylesheet and assets from `node_modules/@xenon/design` during the static site build, copy `styles/` and `assets/` side by side into the static output directory so relative `url("../assets/...")` paths stay local, and link the stylesheet:
+Resolve the packaged stylesheet and assets from `node_modules/@xenonbrowser/design` during the static site build, copy `styles/` and `assets/` side by side into the static output directory so relative `url("../assets/...")` paths stay local, and link the stylesheet:
 
 ```html
 <link rel="stylesheet" href="./vendor/xenon-design/styles/index.css" />

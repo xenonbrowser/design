@@ -1,5 +1,5 @@
 {
-  "name": "@xenon/design",
+  "name": "@xenonbrowser/design",
   "version": "0.1.0",
   "description": "Framework-independent CSS tokens, themes, controls and static assets for Xenon Browser and Xenon Sync.",
   "type": "module",

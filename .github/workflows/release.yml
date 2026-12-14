@@ -117,9 +117,9 @@ jobs:
             --commit "$COMMIT_SHA" \
             --out-dir dist/release
           node scripts/verify-package-archive.mjs \
-            "dist/release/xenon-design-${VERSION}.tgz" \
-            --manifest "dist/release/xenon-design-${VERSION}.manifest.json" \
-            --sha256 "dist/release/xenon-design-${VERSION}.tgz.sha256" \
+            "dist/release/xenonbrowser-design-${VERSION}.tgz" \
+            --manifest "dist/release/xenonbrowser-design-${VERSION}.manifest.json" \
+            --sha256 "dist/release/xenonbrowser-design-${VERSION}.tgz.sha256" \
             --version "$VERSION" \
             --commit "$COMMIT_SHA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -132,7 +132,7 @@ jobs:
     name: Tag and publish GitHub release
     needs: [preflight, freeze, package]
     if: >-
-      ${{ needs.preflight.result == 'success' && needs.freeze.result == 'success' &&
+      ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.freeze.result == 'success' &&
       needs.package.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -153,8 +153,15 @@ jobs:
           TAG: ${{ inputs.tag }}
           PRERELEASE: ${{ needs.preflight.outputs.prerelease }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if is_draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
             gh release upload "$TAG" dist/release/* --repo "$GITHUB_REPOSITORY" --clobber
+            if [[ "$is_draft" == true ]]; then
+              edit_flags=(--draft=false --verify-tag)
+              if [[ "$PRERELEASE" == true ]]; then
+                edit_flags+=(--prerelease)
+              fi
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" "${edit_flags[@]}"
+            fi
           else
             flags=(--verify-tag --generate-notes)
             if [[ "$PRERELEASE" == true ]]; then

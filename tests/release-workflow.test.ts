@@ -115,6 +115,7 @@ describe("release and CI workflow contracts", () => {
     ).toBe(false);
 
     expect(normalizeNeeds(jobs.release?.needs)).toEqual(expect.arrayContaining(["preflight", "freeze", "package"]));
+    expect(jobs.release?.if).toContain("!failure() && !cancelled()");
     expect(jobs.release?.if).toContain("needs.package.result == 'success'");
     expect(jobs.release?.permissions?.contents).toBe("write");
     const tagStepIndex = (jobs.release?.steps ?? []).findIndex((s) =>
@@ -125,6 +126,7 @@ describe("release and CI workflow contracts", () => {
     expect(ghReleaseStepIndex).toBeGreaterThan(tagStepIndex);
     expect(jobs.release?.steps?.[tagStepIndex]?.with?.sha).toBe("${{ needs.preflight.outputs.sha }}");
     expect(jobs.release?.steps?.[ghReleaseStepIndex]?.run).toContain("--verify-tag");
+    expect(jobs.release?.steps?.[ghReleaseStepIndex]?.run).toContain("--draft=false");
 
     expect(normalizeNeeds(jobs.thaw?.needs)).toEqual(expect.arrayContaining(["freeze", "release"]));
     expect(jobs.thaw?.if).toBe("always()");

@@ -150,6 +150,7 @@ function validateExportsCoverage(exportsField, packagedPaths) {
 
 const { values } = parseArgs({
   options: {
+    root: { type: "string" },
     version: { type: "string" },
     commit: { type: "string" },
     "out-dir": { type: "string", default: "dist/release" },
@@ -158,12 +159,13 @@ const { values } = parseArgs({
   strict: true,
 });
 
-const rawPackageJson = readFileSync(join(REPO_ROOT, "package.json"), "utf8");
+const packageRoot = values.root ? resolve(values.root) : REPO_ROOT;
+const rawPackageJson = readFileSync(join(packageRoot, "package.json"), "utf8");
 /** @type {{ name?: string; version?: string; files?: string[]; exports?: Record<string, unknown> }} */
 const pkg = JSON.parse(rawPackageJson);
 
-if (pkg.name !== "@xenon/design") {
-  throw new Error(`Expected root package name @xenon/design, found ${String(pkg.name)}`);
+if (pkg.name !== "@xenonbrowser/design") {
+  throw new Error(`Expected root package name @xenonbrowser/design, found ${String(pkg.name)}`);
 }
 
 const version = values.version ?? pkg.version;
@@ -181,7 +183,7 @@ if (filePatterns.length === 0) {
   throw new Error("package.json must declare a non-empty files allowlist");
 }
 
-const allFiles = walkRepoFiles(REPO_ROOT);
+const allFiles = walkRepoFiles(packageRoot);
 const selectedSet = new Set(MANDATORY_FILES.filter((file) => allFiles.includes(file)));
 for (const file of allFiles) {
   if (filePatterns.some((pattern) => matchesGlob(file, pattern))) {
@@ -206,15 +208,15 @@ for (const relPath of sortedFiles) {
     const stamped = { ...pkg, version };
     data = Buffer.from(`${JSON.stringify(stamped, null, 2)}\n`, "utf8");
   } else {
-    data = readFileSync(join(REPO_ROOT, relPath));
+    data = readFileSync(join(packageRoot, relPath));
   }
   entries.push({ path: relPath, data });
   fileChecksums[relPath] = sha256(data);
 }
 
-const archiveName = `xenon-design-${version}.tgz`;
+const archiveName = `xenonbrowser-design-${version}.tgz`;
 const checksumName = `${archiveName}.sha256`;
-const manifestName = `xenon-design-${version}.manifest.json`;
+const manifestName = `xenonbrowser-design-${version}.manifest.json`;
 
 /**
  * @param {string} targetDir

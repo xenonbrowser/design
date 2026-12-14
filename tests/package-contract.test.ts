@@ -1,6 +1,15 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,14 +100,14 @@ function copySourceOnlyPackage(destinationDir: string): string {
   if (existsSync(srcDir)) {
     cpSync(srcDir, join(destinationDir, "src"), { recursive: true });
   }
-  expect(manifest.name).toBe("@xenon/design");
+  expect(manifest.name).toBe("@xenonbrowser/design");
   return destinationDir;
 }
 
 function resolveExportTarget(pkgDir: string, specifier: string): string {
   const manifest = readPackageJson(pkgDir);
   const exportsMap = manifest.exports ?? {};
-  if (specifier === "@xenon/design") {
+  if (specifier === "@xenonbrowser/design") {
     const root = exportsMap["."];
     if (typeof root === "string") return join(pkgDir, root);
     if (root && typeof root === "object" && typeof root.import === "string") {
@@ -106,7 +115,7 @@ function resolveExportTarget(pkgDir: string, specifier: string): string {
     }
     throw new Error(`Missing "." import export in ${pkgDir}`);
   }
-  const subpath = `./${specifier.slice("@xenon/design/".length)}`;
+  const subpath = `./${specifier.slice("@xenonbrowser/design/".length)}`;
   const direct = exportsMap[subpath];
   if (typeof direct === "string") {
     return join(pkgDir, direct);
@@ -134,7 +143,7 @@ function resolveExportsViaNode(packageRoot: string): {
   using isolated = mkdtempDisposableSync(join(tmpdir(), "xenon-design-node-resolve-"));
   const isolatedRoot = realpathSync(isolated.path);
   const repoReal = realpathSync(REPO_ROOT);
-  const installedDir = join(isolatedRoot, "node_modules/@xenon/design");
+  const installedDir = join(isolatedRoot, "node_modules/@xenonbrowser/design");
   mkdirSync(dirname(installedDir), { recursive: true });
   cpSync(packageRoot, installedDir, { recursive: true });
 
@@ -142,15 +151,15 @@ function resolveExportsViaNode(packageRoot: string): {
     import { readFileSync, realpathSync } from "node:fs";
     import { createHash } from "node:crypto";
     import { fileURLToPath } from "node:url";
-    import * as design from "@xenon/design";
+    import * as design from "@xenonbrowser/design";
     const specifiers = [
-      "@xenon/design",
-      "@xenon/design/styles",
-      "@xenon/design/styles/index.css",
-      "@xenon/design/styles/tokens.css",
-      "@xenon/design/styles/base.css",
-      "@xenon/design/assets/surface-grid.svg",
-      "@xenon/design/package.json",
+      "@xenonbrowser/design",
+      "@xenonbrowser/design/styles",
+      "@xenonbrowser/design/styles/index.css",
+      "@xenonbrowser/design/styles/tokens.css",
+      "@xenonbrowser/design/styles/base.css",
+      "@xenonbrowser/design/assets/surface-grid.svg",
+      "@xenonbrowser/design/package.json",
     ];
     const resolved = {};
     const hashes = {};
@@ -207,13 +216,13 @@ function buildStaticConsumerFixture(
 
   const resolvedExports: Record<string, string> = {};
   for (const specifier of [
-    "@xenon/design",
-    "@xenon/design/styles",
-    "@xenon/design/styles/index.css",
-    "@xenon/design/styles/tokens.css",
-    "@xenon/design/styles/base.css",
-    "@xenon/design/assets/surface-grid.svg",
-    "@xenon/design/package.json",
+    "@xenonbrowser/design",
+    "@xenonbrowser/design/styles",
+    "@xenonbrowser/design/styles/index.css",
+    "@xenonbrowser/design/styles/tokens.css",
+    "@xenonbrowser/design/styles/base.css",
+    "@xenonbrowser/design/assets/surface-grid.svg",
+    "@xenonbrowser/design/package.json",
   ]) {
     const absPath = resolveExportTarget(packageRoot, specifier);
     expect(existsSync(absPath), `Resolved file missing for ${specifier}`).toBe(true);
@@ -266,7 +275,7 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
   const repoReal = realpathSync(REPO_ROOT);
 
   cpSync(join(FIXTURES_DIR, "vite-consumer"), tempRoot, { recursive: true });
-  const installedPkgDir = join(tempRoot, "node_modules/@xenon/design");
+  const installedPkgDir = join(tempRoot, "node_modules/@xenonbrowser/design");
   mkdirSync(dirname(installedPkgDir), { recursive: true });
   cpSync(packageRoot, installedPkgDir, { recursive: true });
 
@@ -283,7 +292,7 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
         if (realId.startsWith(`${repoReal}${sep}`) || realId === repoReal) {
           throw new Error(`Vite loaded module from parent checkout (${realId}) instead of ${tempRoot}`);
         }
-        if (realId.startsWith(`${join(tempRoot, "node_modules/@xenon/design")}${sep}`)) {
+        if (realId.startsWith(`${join(tempRoot, "node_modules/@xenonbrowser/design")}${sep}`)) {
           resolvedFromTempOnly.add(relative(tempRoot, realId));
         }
       }
@@ -326,11 +335,11 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
   };
 }
 
-describe("@xenon/design package contract", () => {
+describe("@xenonbrowser/design package contract", () => {
   it("declares a consumable, zero-runtime-dependency package with stable CSS and asset exports", () => {
     const pkg = readPackageJson(REPO_ROOT);
 
-    expect(pkg.name).toBe("@xenon/design");
+    expect(pkg.name).toBe("@xenonbrowser/design");
     expect(pkg.private).not.toBe(true);
     expect(pkg.type).toBe("module");
     expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u);
@@ -373,6 +382,10 @@ describe("@xenon/design package contract", () => {
         expect(content.match(REMOTE_URL_PATTERN), `Unexpected remote URL in ${rel}`).toBeNull();
       }
     }
+
+    const baseCss = readFileSync(join(srcRoot, "styles/base.css"), "utf8");
+    expect(baseCss).not.toMatch(/outline:\s*none/u);
+    expect(baseCss).toMatch(/outline:\s*2px\s+solid\s+transparent/u);
   });
 
   it("builds a reproducible package archive and verifies contents and version stamping", () => {
@@ -383,10 +396,10 @@ describe("@xenon/design package contract", () => {
     runNodeScript(PACK_SCRIPT, ["--version", "1.2.3", "--commit", commitSha, "--out-dir", runA.path]);
     runNodeScript(PACK_SCRIPT, ["--version", "1.2.3", "--commit", commitSha, "--out-dir", runB.path]);
 
-    const tgzA = join(runA.path, "xenon-design-1.2.3.tgz");
-    const tgzB = join(runB.path, "xenon-design-1.2.3.tgz");
-    const manifestA = join(runA.path, "xenon-design-1.2.3.manifest.json");
-    const checksumA = join(runA.path, "xenon-design-1.2.3.tgz.sha256");
+    const tgzA = join(runA.path, "xenonbrowser-design-1.2.3.tgz");
+    const tgzB = join(runB.path, "xenonbrowser-design-1.2.3.tgz");
+    const manifestA = join(runA.path, "xenonbrowser-design-1.2.3.manifest.json");
+    const checksumA = join(runA.path, "xenonbrowser-design-1.2.3.tgz.sha256");
 
     expect(existsSync(tgzA)).toBe(true);
     expect(existsSync(manifestA)).toBe(true);
@@ -431,6 +444,29 @@ describe("@xenon/design package contract", () => {
     expect(archivedManifest.version).toBe("1.2.3");
   });
 
+  it("verifies archives containing spaces in asset names and sibling file/directory prefixes", () => {
+    using staged = mkdtempDisposableSync(join(tmpdir(), "xenon-design-edge-pkg-"));
+    using out = mkdtempDisposableSync(join(tmpdir(), "xenon-design-edge-out-"));
+
+    const pkgCopy = copySourceOnlyPackage(join(staged.path, "pkg"));
+    const sampleSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"></svg>\n';
+    writeFileSync(join(pkgCopy, "src/assets/my icon.svg"), sampleSvg, "utf8");
+    writeFileSync(join(pkgCopy, "src/assets/icons.svg"), sampleSvg, "utf8");
+    mkdirSync(join(pkgCopy, "src/assets/icons"), { recursive: true });
+    writeFileSync(join(pkgCopy, "src/assets/icons/add.svg"), sampleSvg, "utf8");
+
+    runNodeScript(PACK_SCRIPT, ["--root", pkgCopy, "--version", "0.2.0", "--out-dir", out.path]);
+    runNodeScript(VERIFY_SCRIPT, [
+      join(out.path, "xenonbrowser-design-0.2.0.tgz"),
+      "--manifest",
+      join(out.path, "xenonbrowser-design-0.2.0.manifest.json"),
+      "--sha256",
+      join(out.path, "xenonbrowser-design-0.2.0.tgz.sha256"),
+      "--version",
+      "0.2.0",
+    ]);
+  });
+
   it("resolves source and archive exports identically in isolated static and Vite consumer fixtures", async () => {
     using packRun = mkdtempDisposableSync(join(tmpdir(), "xenon-design-consumer-pack-"));
     using sourceRun = mkdtempDisposableSync(join(tmpdir(), "xenon-design-consumer-source-"));
@@ -440,7 +476,7 @@ describe("@xenon/design package contract", () => {
 
     runNodeScript(PACK_SCRIPT, ["--out-dir", packRun.path]);
     const pkgVersion = readPackageJson(REPO_ROOT).version;
-    const tgzPath = join(packRun.path, `xenon-design-${pkgVersion}.tgz`);
+    const tgzPath = join(packRun.path, `xenonbrowser-design-${pkgVersion}.tgz`);
 
     const sourcePkg = copySourceOnlyPackage(join(sourceRun.path, "pkg"));
     const archivePkg = extractTarball(tgzPath, archiveRun.path);
@@ -450,7 +486,7 @@ describe("@xenon/design package contract", () => {
     expect(nodeFromSource.resolvedRelative).toEqual(nodeFromArchive.resolvedRelative);
     expect(nodeFromSource.resolvedHashes).toEqual(nodeFromArchive.resolvedHashes);
     expect(nodeFromSource.metadata).toEqual(nodeFromArchive.metadata);
-    expect(nodeFromSource.metadata.PACKAGE_NAME).toBe("@xenon/design");
+    expect(nodeFromSource.metadata.PACKAGE_NAME).toBe("@xenonbrowser/design");
 
     const staticFromSource = buildStaticConsumerFixture(sourcePkg, staticSourceOut.path);
     const staticFromArchive = buildStaticConsumerFixture(archivePkg, staticArchiveOut.path);

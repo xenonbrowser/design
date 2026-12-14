@@ -5,9 +5,20 @@ import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync } from "no
 import { tmpdir } from "node:os";
 import { basename, join, matchesGlob, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { gunzipSync } from "node:zlib";
 
+const PACKAGE_NAME = "@xenonbrowser/design";
 const FORBIDDEN_PREFIXES = [".git/", ".github/", "scripts/", "tests/", "docs/", "node_modules/"];
 const FORBIDDEN_SCRIPTS = ["preinstall", "install", "postinstall", "prepare", "prepack", "postpack"];
+
+/**
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+function compareByteOrder(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 
 /**
  * @param {Buffer | string} content
@@ -18,14 +29,85 @@ function sha256(content) {
 }
 
 /**
+ * @param {Buffer} buffer
+ * @param {number} start
+ * @param {number} end
+ * @returns {string}
+ */
+function readTarString(buffer, start, end) {
+  const slice = buffer.subarray(start, end);
+  const nul = slice.indexOf(0);
+  return slice.subarray(0, nul === -1 ? slice.length : nul).toString("utf8");
+}
+
+/**
+ * Parse POSIX ustar tar headers directly so filenames containing spaces are preserved verbatim
+ * and every entry type and path is validated before extraction.
+ *
+ * @param {Buffer} tgzBytes
+ * @returns {string[]}
+ */
+function validateTarMembers(tgzBytes) {
+  const tarBuffer = gunzipSync(tgzBytes);
+  if (tarBuffer.length === 0 || tarBuffer.length % 512 !== 0) {
+    throw new Error("Archive tar payload has invalid block alignment");
+  }
+
+  /** @type {string[]} */
+  const members = [];
+  let offset = 0;
+
+  while (offset + 512 <= tarBuffer.length) {
+    const header = tarBuffer.subarray(offset, offset + 512);
+    if (header.every((byte) => byte === 0)) {
+      break;
+    }
+
+    const typeflag = String.fromCharCode(header[156]);
+    if (typeflag !== "0" && typeflag !== "\0") {
+      throw new Error(`Archive contains non-regular-file entry (typeflag=${JSON.stringify(typeflag)})`);
+    }
+
+    const name = readTarString(header, 0, 100);
+    const prefix = readTarString(header, 345, 500);
+    const entryPath = prefix ? `${prefix}/${name}` : name;
+    const segments = entryPath.split("/");
+    if (
+      !entryPath.startsWith("package/") ||
+      entryPath.startsWith("/") ||
+      segments.includes("..") ||
+      segments.includes("")
+    ) {
+      throw new Error(`Archive contains unsafe entry path: ${entryPath}`);
+    }
+
+    const sizeRaw = readTarString(header, 124, 136).trim();
+    const size = Number.parseInt(sizeRaw, 8);
+    if (!Number.isFinite(size) || size < 0) {
+      throw new Error(`Archive entry has invalid size (${sizeRaw}): ${entryPath}`);
+    }
+
+    members.push(entryPath);
+    const paddedSize = Math.ceil(size / 512) * 512;
+    offset += 512 + paddedSize;
+    if (offset > tarBuffer.length) {
+      throw new Error(`Archive entry truncated: ${entryPath}`);
+    }
+  }
+
+  if (members.length === 0) {
+    throw new Error("Archive contains no file entries");
+  }
+  return members;
+}
+
+/**
  * @param {string} dir
  * @param {string} prefix
  * @returns {string[]}
  */
 function listFiles(dir, prefix = "") {
-  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
-  );
+  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => compareByteOrder(a.name, b.name));
   /** @type {string[]} */
   const files = [];
   for (const entry of entries) {
@@ -75,20 +157,7 @@ if (values.sha256) {
   }
 }
 
-const listResult = spawnSync("tar", ["-tvzf", archivePath], { encoding: "utf8" });
-if (listResult.status !== 0) {
-  throw new Error(`Failed to inspect archive ${archivePath}: ${listResult.stderr}`);
-}
-for (const line of listResult.stdout.trim().split("\n").filter(Boolean)) {
-  if (!line.startsWith("-")) {
-    throw new Error(`Archive contains non-regular-file entry: ${line}`);
-  }
-  const entryPath = line.slice(line.lastIndexOf(" ") + 1);
-  const segments = entryPath.split("/");
-  if (!entryPath.startsWith("package/") || entryPath.startsWith("/") || segments.includes("..")) {
-    throw new Error(`Archive contains unsafe entry path: ${entryPath}`);
-  }
-}
+validateTarMembers(archiveBytes);
 
 using extracted = mkdtempDisposableSync(join(tmpdir(), "xenon-design-verify-"));
 const tarResult = spawnSync("tar", ["-xzf", archivePath, "-C", extracted.path], { encoding: "utf8" });
@@ -103,7 +172,7 @@ if (!existsSync(join(pkgDir, "package.json"))) {
 
 /** @type {{ name?: string; version?: string; private?: boolean; dependencies?: Record<string, string>; scripts?: Record<string, string>; exports?: Record<string, unknown> }} */
 const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
-if (pkg.name !== "@xenon/design") {
+if (pkg.name !== PACKAGE_NAME) {
   throw new Error(`Unexpected archived package name: ${String(pkg.name)}`);
 }
 if (pkg.private === true) {
@@ -159,7 +228,7 @@ for (const value of Object.values(pkg.exports)) {
 if (values.manifest) {
   /** @type {{ name?: string; version?: string; commit?: string | null; archive?: string; sha256?: string; files?: Record<string, string> }} */
   const manifest = JSON.parse(readFileSync(resolve(values.manifest), "utf8"));
-  if (manifest.name !== "@xenon/design") {
+  if (manifest.name !== PACKAGE_NAME) {
     throw new Error(`Manifest name mismatch: ${String(manifest.name)}`);
   }
   if (values.version && manifest.version !== values.version) {
@@ -176,11 +245,12 @@ if (values.manifest) {
   if (manifest.sha256 !== actualArchiveSha) {
     throw new Error(`Manifest SHA-256 mismatch: expected ${actualArchiveSha}, got ${String(manifest.sha256)}`);
   }
-  const manifestFiles = Object.keys(manifest.files ?? {}).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  if (JSON.stringify(manifestFiles) !== JSON.stringify(extractedFiles)) {
+  const manifestFiles = Object.keys(manifest.files ?? {}).sort(compareByteOrder);
+  const sortedExtractedFiles = [...extractedFiles].sort(compareByteOrder);
+  if (JSON.stringify(manifestFiles) !== JSON.stringify(sortedExtractedFiles)) {
     throw new Error("Manifest file list does not match archive contents");
   }
-  for (const rel of extractedFiles) {
+  for (const rel of sortedExtractedFiles) {
     const actualFileSha = sha256(readFileSync(join(pkgDir, rel)));
     if (manifest.files?.[rel] !== actualFileSha) {
       throw new Error(`Checksum mismatch for archived file ${rel}`);
