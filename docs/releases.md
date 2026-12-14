@@ -72,10 +72,14 @@ Releases follow the [MaudeCode release contract](https://github.com/MaudeCode/.g
    `scripts/pack-package.mjs`, and verifies the archive with `scripts/verify-package-archive.mjs`.
 5. **Public npm publication with OIDC provenance:** The `publish-npm` job runs in the protected `npm` GitHub environment
    (restricted to `main`) with `id-token: write`, re-verifies the downloaded archive, and runs
-   `scripts/publish-npm.mjs --provenance` (adding `--prerelease` for prerelease tags so they publish under `next`
-   instead of `latest`). Re-running a release for the same version and commit checks npm first: if the version is
-   already published with the exact same tarball SHA-512 integrity hash, the step skips publishing idempotently; if the
-   remote integrity differs, it fails instead of tagging a mismatched commit.
+   `scripts/publish-npm.mjs --commit "$COMMIT_SHA" --provenance` (adding `--prerelease` for prerelease tags so they
+   publish under `next` instead of `latest`). Because npm's GitHub Actions provenance attests `GITHUB_SHA`, a fresh
+   publication requires the selected commit to match the workflow run's `main` head (`COMMIT_SHA == GITHUB_SHA`) so the
+   attested commit always matches the packaged archive. Re-running a release for the same version and commit checks npm
+   first: if the version is already published with the exact same tarball SHA-512 integrity hash and a valid SLSA v1
+   provenance attestation for `xenonbrowser/design`, `.github/workflows/release.yml`, and `COMMIT_SHA`, the step skips
+   publishing idempotently (even if newer commits have merged to `main` since); otherwise it fails instead of tagging a
+   mismatched or unattested release.
 6. **Tag last:** Only after verification, packaging, and npm publication succeed does the `release` job run
    `release-tag` on `needs.preflight.outputs.sha` and create (or idempotently update on retry) the GitHub Release with
    `--verify-tag`.

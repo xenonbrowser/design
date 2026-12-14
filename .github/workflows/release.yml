@@ -172,6 +172,7 @@ jobs:
           args=(
             "dist/release/xenonbrowser-design-${VERSION}.tgz"
             --version "$VERSION"
+            --commit "$COMMIT_SHA"
             --provenance
           )
           if [[ "$PRERELEASE" == "true" ]]; then

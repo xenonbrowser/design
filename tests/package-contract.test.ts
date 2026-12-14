@@ -546,16 +546,23 @@ describe("@xenonbrowser/design package contract", () => {
     expect(viteFromSource.cssContent).toContain("[data-xn-surface]");
   });
 
-  it("validates npm publish dry-run parity and idempotent already-published registry checks", async () => {
+  it("validates npm publish dry-run parity, provenance commit alignment, and idempotent registry checks", async () => {
     using packRun = mkdtempDisposableSync(join(tmpdir(), "xenon-design-publish-test-"));
     runNodeScript(PACK_SCRIPT, ["--version", "1.2.3", "--out-dir", packRun.path]);
     runNodeScript(PACK_SCRIPT, ["--version", "1.2.3-rc.1", "--out-dir", packRun.path]);
 
     const stableTgz = join(packRun.path, "xenonbrowser-design-1.2.3.tgz");
     const preTgz = join(packRun.path, "xenonbrowser-design-1.2.3-rc.1.tgz");
-    const expectedIntegrity = `sha512-${createHash("sha512").update(readFileSync(stableTgz)).digest("base64")}`;
+    const stableBytes = readFileSync(stableTgz);
+    const sha512 = createHash("sha512").update(stableBytes).digest();
+    const expectedIntegrity = `sha512-${sha512.toString("base64")}`;
+    const expectedSha512Hex = sha512.toString("hex");
+    const commitA = "a".repeat(40);
+    const commitB = "b".repeat(40);
 
-    const stableDryRun = JSON.parse(runNodeScript(PUBLISH_SCRIPT, [stableTgz, "--version", "1.2.3", "--dry-run"])) as {
+    const stableDryRun = JSON.parse(
+      runNodeScript(PUBLISH_SCRIPT, [stableTgz, "--version", "1.2.3", "--commit", commitA, "--dry-run"]),
+    ) as {
       action: string;
       name: string;
       version: string;
@@ -579,12 +586,62 @@ describe("@xenonbrowser/design package contract", () => {
       tag: "next",
     });
 
-    let servedIntegrity = expectedIntegrity;
+    let serveExisting = true;
+    let servedIntegrity: string | undefined = expectedIntegrity;
+    let serveAttestations = true;
+    let attestedCommit = commitA;
+
     const server = createServer((req, res) => {
       if (req.url === "/%40xenonbrowser%2Fdesign/1.2.3" || req.url === "/@xenonbrowser%2fdesign/1.2.3") {
+        if (!serveExisting) {
+          res.writeHead(404, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "Not found" }));
+          return;
+        }
+        const { port } = server.address() as AddressInfo;
+        const dist: Record<string, unknown> = {};
+        if (servedIntegrity !== undefined) {
+          dist.integrity = servedIntegrity;
+        }
+        if (serveAttestations) {
+          dist.attestations = {
+            url: `http://127.0.0.1:${port}/-/npm/v1/attestations/@xenonbrowser%2fdesign@1.2.3`,
+            provenance: { predicateType: "https://slsa.dev/provenance/v1" },
+          };
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ name: "@xenonbrowser/design", version: "1.2.3", dist }));
+        return;
+      }
+      if (req.url === "/-/npm/v1/attestations/@xenonbrowser%2fdesign@1.2.3") {
+        const statement = {
+          subject: [{ name: "pkg:npm/%40xenonbrowser/design@1.2.3", digest: { sha512: expectedSha512Hex } }],
+          predicate: {
+            buildDefinition: {
+              externalParameters: {
+                workflow: {
+                  repository: "https://github.com/xenonbrowser/design",
+                  path: ".github/workflows/release.yml",
+                },
+              },
+              resolvedDependencies: [{ digest: { gitCommit: attestedCommit } }],
+            },
+          },
+        };
         res.writeHead(200, { "content-type": "application/json" });
         res.end(
-          JSON.stringify({ name: "@xenonbrowser/design", version: "1.2.3", dist: { integrity: servedIntegrity } }),
+          JSON.stringify({
+            attestations: [
+              {
+                predicateType: "https://slsa.dev/provenance/v1",
+                bundle: {
+                  dsseEnvelope: {
+                    payload: Buffer.from(JSON.stringify(statement), "utf8").toString("base64"),
+                  },
+                },
+              },
+            ],
+          }),
         );
         return;
       }
@@ -596,37 +653,108 @@ describe("@xenonbrowser/design package contract", () => {
       server.listen(0, "127.0.0.1", resolveListen);
     });
 
+    async function runPublishExpectFailure(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<string> {
+      try {
+        await execFileAsync(process.execPath, [PUBLISH_SCRIPT, ...args], { cwd: REPO_ROOT, encoding: "utf8", env });
+      } catch (error) {
+        return error instanceof Error && "stderr" in error ? String(error.stderr) : String(error);
+      }
+      throw new Error(`Expected publish-npm.mjs to fail for args: ${args.join(" ")}`);
+    }
+
     try {
       const { port } = server.address() as AddressInfo;
       const registryUrl = `http://127.0.0.1:${port}`;
 
+      // Matching integrity + valid provenance for commitA succeeds on retry even if main moved to commitB.
       const { stdout: skippedStdout } = await execFileAsync(
         process.execPath,
-        [PUBLISH_SCRIPT, stableTgz, "--version", "1.2.3", "--registry", registryUrl],
-        { cwd: REPO_ROOT, encoding: "utf8" },
+        [
+          PUBLISH_SCRIPT,
+          stableTgz,
+          "--version",
+          "1.2.3",
+          "--commit",
+          commitA,
+          "--provenance",
+          "--registry",
+          registryUrl,
+        ],
+        {
+          cwd: REPO_ROOT,
+          encoding: "utf8",
+          env: { ...process.env, GITHUB_SHA: commitB },
+        },
       );
-      const skipped = JSON.parse(skippedStdout.trim()) as { action: string; reason: string; integrity: string };
-      expect(skipped).toMatchObject({
+      expect(JSON.parse(skippedStdout.trim())).toMatchObject({
         action: "skipped",
         reason: "already-published",
+        provenanceVerified: true,
         integrity: expectedIntegrity,
       });
 
+      // Retry with matching integrity but wrong attested commit must fail.
+      attestedCommit = commitB;
+      const wrongCommitStderr = await runPublishExpectFailure([
+        stableTgz,
+        "--version",
+        "1.2.3",
+        "--commit",
+        commitA,
+        "--provenance",
+        "--registry",
+        registryUrl,
+      ]);
+      expect(wrongCommitStderr).toContain("gitCommit mismatch");
+
+      // Retry with matching integrity but missing provenance attestation must fail.
+      attestedCommit = commitA;
+      serveAttestations = false;
+      const missingProvStderr = await runPublishExpectFailure([
+        stableTgz,
+        "--version",
+        "1.2.3",
+        "--commit",
+        commitA,
+        "--provenance",
+        "--registry",
+        registryUrl,
+      ]);
+      expect(missingProvStderr).toContain("missing required https://slsa.dev/provenance/v1");
+
+      // Missing or mismatched SHA-512 integrity must fail (no SHA-1 fallback).
+      serveAttestations = true;
+      servedIntegrity = undefined;
+      const missingIntegrityStderr = await runPublishExpectFailure([
+        stableTgz,
+        "--version",
+        "1.2.3",
+        "--commit",
+        commitA,
+        "--registry",
+        registryUrl,
+      ]);
+      expect(missingIntegrityStderr).toContain("different SHA-512 integrity");
+
       servedIntegrity = "sha512-mismatched";
-      let mismatchStderr = "";
-      let mismatchFailed = false;
-      try {
-        await execFileAsync(
-          process.execPath,
-          [PUBLISH_SCRIPT, stableTgz, "--version", "1.2.3", "--registry", registryUrl],
-          { cwd: REPO_ROOT, encoding: "utf8" },
-        );
-      } catch (error) {
-        mismatchFailed = true;
-        mismatchStderr = error instanceof Error && "stderr" in error ? String(error.stderr) : String(error);
-      }
-      expect(mismatchFailed).toBe(true);
-      expect(mismatchStderr).toContain("different integrity");
+      const mismatchStderr = await runPublishExpectFailure([
+        stableTgz,
+        "--version",
+        "1.2.3",
+        "--commit",
+        commitA,
+        "--registry",
+        registryUrl,
+      ]);
+      expect(mismatchStderr).toContain("different SHA-512 integrity");
+
+      // Fresh publish with --provenance must reject dispatching ancestor commitA from main head commitB.
+      serveExisting = false;
+      const ancestorMismatchStderr = await runPublishExpectFailure(
+        [stableTgz, "--version", "1.2.3", "--commit", commitA, "--provenance", "--registry", registryUrl],
+        { ...process.env, GITHUB_SHA: commitB },
+      );
+      expect(ancestorMismatchStderr).toContain("Provenance source commit mismatch");
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolveClose) => {

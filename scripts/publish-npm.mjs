@@ -10,17 +10,22 @@ import { parseArgs } from "node:util";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_NAME = "@xenonbrowser/design";
 const DEFAULT_REGISTRY = "https://registry.npmjs.org";
+const DEFAULT_REPOSITORY_URL = "https://github.com/xenonbrowser/design";
+const DEFAULT_WORKFLOW_PATH = ".github/workflows/release.yml";
+const SLSA_V1_PREDICATE_TYPE = "https://slsa.dev/provenance/v1";
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
+const SHA_PATTERN = /^[a-f0-9]{40}$/u;
 
 /**
  * @param {Buffer} bytes
- * @returns {{ integrity: string; shasum: string }}
+ * @returns {{ integrity: string; sha512Hex: string; shasum: string }}
  */
 function computeTarballDigests(bytes) {
-  const sha512Base64 = createHash("sha512").update(bytes).digest("base64");
+  const sha512 = createHash("sha512").update(bytes).digest();
   const shasum = createHash("sha1").update(bytes).digest("hex");
   return {
-    integrity: `sha512-${sha512Base64}`,
+    integrity: `sha512-${sha512.toString("base64")}`,
+    sha512Hex: sha512.toString("hex"),
     shasum,
   };
 }
@@ -40,7 +45,7 @@ function readArchivedManifest(archivePath) {
 /**
  * @param {string} registry
  * @param {string} version
- * @returns {Promise<{ exists: false } | { exists: true; integrity: string | null; shasum: string | null }>}
+ * @returns {Promise<{ exists: false } | { exists: true; integrity: string | null; attestationsUrl: string | null; provenancePredicateType: string | null }>}
  */
 async function fetchPublishedVersion(registry, version) {
   const baseUrl = registry.replace(/\/+$/u, "");
@@ -61,13 +66,82 @@ async function fetchPublishedVersion(registry, version) {
     throw new Error(`Registry lookup failed (${response.status} ${response.statusText}) at ${url}: ${body}`);
   }
 
-  /** @type {{ dist?: { integrity?: string; shasum?: string } }} */
+  /** @type {{ dist?: { integrity?: string; attestations?: { url?: string; provenance?: { predicateType?: string } } } }} */
   const data = await response.json();
   return {
     exists: true,
     integrity: typeof data.dist?.integrity === "string" ? data.dist.integrity : null,
-    shasum: typeof data.dist?.shasum === "string" ? data.dist.shasum : null,
+    attestationsUrl: typeof data.dist?.attestations?.url === "string" ? data.dist.attestations.url : null,
+    provenancePredicateType:
+      typeof data.dist?.attestations?.provenance?.predicateType === "string"
+        ? data.dist.attestations.provenance.predicateType
+        : null,
   };
+}
+
+/**
+ * Verify that an already-published version on the registry carries a SLSA v1 provenance attestation
+ * matching the exact tarball SHA-512 digest, workflow repository/path, and selected commit SHA.
+ *
+ * @param {{ registry: string; attestationsUrl: string | null; provenancePredicateType: string | null; sha512Hex: string; commit: string | null; expectedRepositoryUrl: string; expectedWorkflowPath: string }} params
+ */
+async function verifyPublishedProvenance(params) {
+  if (params.provenancePredicateType !== SLSA_V1_PREDICATE_TYPE || !params.attestationsUrl) {
+    throw new Error(`Published package is missing required ${SLSA_V1_PREDICATE_TYPE} provenance attestation metadata`);
+  }
+
+  const registryOrigin = new URL(params.registry).origin;
+  const parsedUrl = new URL(params.attestationsUrl, params.registry);
+  if (parsedUrl.origin !== registryOrigin) {
+    throw new Error(`Attestation URL origin mismatch: expected ${registryOrigin}, got ${parsedUrl.origin}`);
+  }
+
+  const response = await fetch(parsedUrl, {
+    headers: { accept: "application/json" },
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`Attestation lookup failed (${response.status} ${response.statusText}) at ${parsedUrl}: ${body}`);
+  }
+
+  /** @type {{ attestations?: Array<{ predicateType?: string; bundle?: { dsseEnvelope?: { payload?: string } } }> }} */
+  const body = await response.json();
+  const entry = (body.attestations ?? []).find((item) => item.predicateType === SLSA_V1_PREDICATE_TYPE);
+  const payloadB64 = entry?.bundle?.dsseEnvelope?.payload;
+  if (!payloadB64) {
+    throw new Error(`No ${SLSA_V1_PREDICATE_TYPE} DSSE provenance payload returned by ${parsedUrl}`);
+  }
+
+  /** @type {{ subject?: Array<{ digest?: { sha512?: string } }>; predicate?: { buildDefinition?: { externalParameters?: { workflow?: { repository?: string; path?: string } }; resolvedDependencies?: Array<{ digest?: { gitCommit?: string } }> } } }} */
+  const statement = JSON.parse(Buffer.from(payloadB64, "base64").toString("utf8"));
+
+  const hasSubjectDigest = (statement.subject ?? []).some((subj) => subj.digest?.sha512 === params.sha512Hex);
+  if (!hasSubjectDigest) {
+    throw new Error(`Published provenance subject SHA-512 does not match archive digest ${params.sha512Hex}`);
+  }
+
+  const workflow = statement.predicate?.buildDefinition?.externalParameters?.workflow;
+  if (workflow?.repository !== params.expectedRepositoryUrl) {
+    throw new Error(
+      `Published provenance workflow repository mismatch: expected ${params.expectedRepositoryUrl}, got ${String(workflow?.repository)}`,
+    );
+  }
+  if (workflow?.path !== params.expectedWorkflowPath) {
+    throw new Error(
+      `Published provenance workflow path mismatch: expected ${params.expectedWorkflowPath}, got ${String(workflow?.path)}`,
+    );
+  }
+
+  if (params.commit) {
+    const attestedCommits = (statement.predicate?.buildDefinition?.resolvedDependencies ?? [])
+      .map((dep) => dep.digest?.gitCommit)
+      .filter((sha) => typeof sha === "string");
+    if (!attestedCommits.includes(params.commit)) {
+      throw new Error(
+        `Published provenance gitCommit mismatch: expected ${params.commit}, got ${attestedCommits.join(", ") || "none"}`,
+      );
+    }
+  }
 }
 
 /**
@@ -93,6 +167,7 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     version: { type: "string" },
+    commit: { type: "string" },
     prerelease: { type: "boolean", default: false },
     provenance: { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
@@ -104,13 +179,18 @@ const { positionals, values } = parseArgs({
 
 if (positionals.length > 1) {
   throw new Error(
-    "Usage: node scripts/publish-npm.mjs [archive.tgz] [--version <semver>] [--prerelease] [--provenance] [--dry-run] [--offline] [--registry <url>]",
+    "Usage: node scripts/publish-npm.mjs [archive.tgz] [--version <semver>] [--commit <sha>] [--prerelease] [--provenance] [--dry-run] [--offline] [--registry <url>]",
   );
 }
 
 const dryRun = values["dry-run"];
 if (positionals.length === 0 && !dryRun) {
   throw new Error("An archive path is required unless --dry-run is specified");
+}
+
+const commit = values.commit ?? null;
+if (commit !== null && !SHA_PATTERN.test(commit)) {
+  throw new Error(`Expected 40-character lowercase hex commit SHA, received: ${commit}`);
 }
 
 const registry = values.registry ?? DEFAULT_REGISTRY;
@@ -159,19 +239,33 @@ if (pkg.dependencies && Object.keys(pkg.dependencies).length > 0) {
 }
 
 const archiveBytes = readFileSync(archivePath);
-const { integrity, shasum } = computeTarballDigests(archiveBytes);
+const { integrity, sha512Hex, shasum } = computeTarballDigests(archiveBytes);
 const isPrerelease = values.prerelease || pkg.version.includes("-");
 const distTag = isPrerelease ? "next" : "latest";
+const expectedRepositoryUrl =
+  process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY
+    ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}`
+    : DEFAULT_REPOSITORY_URL;
 
 if (!dryRun) {
   const existing = await fetchPublishedVersion(registry, pkg.version);
   if (existing.exists) {
-    const matched = existing.integrity ? existing.integrity === integrity : existing.shasum === shasum;
-    if (!matched) {
+    if (existing.integrity !== integrity) {
       throw new Error(
-        `${PACKAGE_NAME}@${pkg.version} is already published on ${registry} with different integrity ` +
-          `(remote=${existing.integrity ?? existing.shasum ?? "unknown"}, local=${integrity})`,
+        `${PACKAGE_NAME}@${pkg.version} is already published on ${registry} with different SHA-512 integrity ` +
+          `(remote=${existing.integrity ?? "missing"}, local=${integrity})`,
       );
+    }
+    if (values.provenance) {
+      await verifyPublishedProvenance({
+        registry,
+        attestationsUrl: existing.attestationsUrl,
+        provenancePredicateType: existing.provenancePredicateType,
+        sha512Hex,
+        commit,
+        expectedRepositoryUrl,
+        expectedWorkflowPath: DEFAULT_WORKFLOW_PATH,
+      });
     }
     console.log(
       JSON.stringify({
@@ -179,13 +273,27 @@ if (!dryRun) {
         reason: "already-published",
         name: pkg.name,
         version: pkg.version,
-        tag: distTag,
+        requestedTag: distTag,
         registry,
+        provenanceVerified: values.provenance,
         integrity,
         shasum,
       }),
     );
     process.exit(0);
+  }
+
+  if (values.provenance && commit) {
+    const workflowSha = process.env.GITHUB_SHA;
+    if (!workflowSha) {
+      throw new Error("Cannot verify npm provenance source commit because GITHUB_SHA is not set");
+    }
+    if (workflowSha !== commit) {
+      throw new Error(
+        `Provenance source commit mismatch: archive commit is ${commit}, but workflow GITHUB_SHA is ${workflowSha}. ` +
+          "npm provenance attests GITHUB_SHA, so dispatch a fresh release from the selected commit.",
+      );
+    }
   }
 }
 

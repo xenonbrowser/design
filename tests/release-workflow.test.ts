@@ -127,6 +127,7 @@ describe("release and CI workflow contracts", () => {
     expect(publishSetupNode?.with?.["registry-url"]).toBeUndefined();
     const publishStep = jobs["publish-npm"]?.steps?.find((s) => s.run?.includes("scripts/publish-npm.mjs"));
     expect(publishStep?.run).toContain("scripts/verify-package-archive.mjs");
+    expect(publishStep?.run).toContain('--commit "$COMMIT_SHA"');
     expect(publishStep?.run).toContain("--provenance");
     expect(
       jobs["publish-npm"]?.steps?.some((s) => s.uses?.startsWith("MaudeCode/.github/actions/release-tag@")),
