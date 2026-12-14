@@ -63,6 +63,14 @@ function validateTarMembers(tgzBytes) {
       break;
     }
 
+    const magic = header.subarray(257, 263).toString("ascii");
+    const version = header.subarray(263, 265).toString("ascii");
+    if (magic !== "ustar\0" || version !== "00") {
+      throw new Error(
+        `Archive contains non-POSIX-ustar entry (magic=${JSON.stringify(magic)}, version=${JSON.stringify(version)})`,
+      );
+    }
+
     const typeflag = String.fromCharCode(header[156]);
     if (typeflag !== "0" && typeflag !== "\0") {
       throw new Error(`Archive contains non-regular-file entry (typeflag=${JSON.stringify(typeflag)})`);

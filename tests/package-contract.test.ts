@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { build as viteBuild, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
 
@@ -465,6 +466,29 @@ describe("@xenonbrowser/design package contract", () => {
       "--version",
       "0.2.0",
     ]);
+
+    // Reject a spoofed non-POSIX-ustar (GNU magic) header where prefix would be ignored by GNU tar.
+    const gnuHeader = Buffer.alloc(512, 0);
+    gnuHeader.write("outside.txt", 0, 100, "utf8");
+    gnuHeader.write("0000644\0", 100, 8, "ascii");
+    gnuHeader.write("0000000\0", 108, 8, "ascii");
+    gnuHeader.write("0000000\0", 116, 8, "ascii");
+    gnuHeader.write("00000000000\0", 124, 12, "ascii");
+    gnuHeader.write("00000000000\0", 136, 12, "ascii");
+    gnuHeader.fill(0x20, 148, 156);
+    gnuHeader.write("0", 156, 1, "ascii");
+    gnuHeader.write("ustar ", 257, 6, "ascii");
+    gnuHeader.write(" \0", 263, 2, "ascii");
+    gnuHeader.write("package", 345, 155, "utf8");
+    let checksum = 0;
+    for (let i = 0; i < 512; i += 1) checksum += gnuHeader[i];
+    gnuHeader.write(`${checksum.toString(8).padStart(6, "0")}\0 `, 148, 8, "ascii");
+    const spoofedPath = join(out.path, "spoofed-gnu.tgz");
+    writeFileSync(spoofedPath, gzipSync(Buffer.concat([gnuHeader, Buffer.alloc(1024, 0)])));
+
+    const rejected = spawnSync(process.execPath, [VERIFY_SCRIPT, spoofedPath], { cwd: REPO_ROOT, encoding: "utf8" });
+    expect(rejected.status).not.toBe(0);
+    expect(rejected.stderr).toContain("non-POSIX-ustar");
   });
 
   it("resolves source and archive exports identically in isolated static and Vite consumer fixtures", async () => {
