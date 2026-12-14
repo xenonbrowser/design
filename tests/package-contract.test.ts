@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -10,15 +10,19 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import { build as viteBuild, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PACK_SCRIPT = join(REPO_ROOT, "scripts/pack-package.mjs");
+const PUBLISH_SCRIPT = join(REPO_ROOT, "scripts/publish-npm.mjs");
 const VERIFY_SCRIPT = join(REPO_ROOT, "scripts/verify-package-archive.mjs");
 const FIXTURES_DIR = join(REPO_ROOT, "tests/fixtures");
 
@@ -33,6 +37,8 @@ interface PackageManifest {
   version?: string;
   type?: string;
   private?: boolean;
+  publishConfig?: { access?: string };
+  repository?: { type?: string; url?: string } | string;
   sideEffects?: string[] | boolean;
   files?: string[];
   exports?: Record<string, string | Record<string, string>>;
@@ -49,6 +55,8 @@ function readPackageJson(dir: string): PackageManifest {
 function sha256(filePath: string): string {
   return createHash("sha256").update(readFileSync(filePath)).digest("hex");
 }
+
+const execFileAsync = promisify(execFile);
 
 function runNodeScript(scriptPath: string, args: string[]): string {
   const result = spawnSync(process.execPath, [scriptPath, ...args], {
@@ -342,6 +350,11 @@ describe("@xenonbrowser/design package contract", () => {
 
     expect(pkg.name).toBe("@xenonbrowser/design");
     expect(pkg.private).not.toBe(true);
+    expect(pkg.publishConfig).toEqual({ access: "public" });
+    expect(pkg.repository).toEqual({
+      type: "git",
+      url: "git+https://github.com/xenonbrowser/design.git",
+    });
     expect(pkg.type).toBe("module");
     expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u);
     expect(pkg.dependencies ?? {}).toEqual({});
@@ -531,5 +544,94 @@ describe("@xenonbrowser/design package contract", () => {
     expect(viteFromSource.cssContent).toBe(viteFromArchive.cssContent);
     expect(viteFromSource.cssContent).toContain("--xn-color-surface");
     expect(viteFromSource.cssContent).toContain("[data-xn-surface]");
+  });
+
+  it("validates npm publish dry-run parity and idempotent already-published registry checks", async () => {
+    using packRun = mkdtempDisposableSync(join(tmpdir(), "xenon-design-publish-test-"));
+    runNodeScript(PACK_SCRIPT, ["--version", "1.2.3", "--out-dir", packRun.path]);
+    runNodeScript(PACK_SCRIPT, ["--version", "1.2.3-rc.1", "--out-dir", packRun.path]);
+
+    const stableTgz = join(packRun.path, "xenonbrowser-design-1.2.3.tgz");
+    const preTgz = join(packRun.path, "xenonbrowser-design-1.2.3-rc.1.tgz");
+    const expectedIntegrity = `sha512-${createHash("sha512").update(readFileSync(stableTgz)).digest("base64")}`;
+
+    const stableDryRun = JSON.parse(runNodeScript(PUBLISH_SCRIPT, [stableTgz, "--version", "1.2.3", "--dry-run"])) as {
+      action: string;
+      name: string;
+      version: string;
+      tag: string;
+      integrity: string;
+    };
+    expect(stableDryRun).toMatchObject({
+      action: "dry-run",
+      name: "@xenonbrowser/design",
+      version: "1.2.3",
+      tag: "latest",
+      integrity: expectedIntegrity,
+    });
+
+    const preDryRun = JSON.parse(
+      runNodeScript(PUBLISH_SCRIPT, [preTgz, "--version", "1.2.3-rc.1", "--prerelease", "--dry-run"]),
+    ) as { action: string; version: string; tag: string };
+    expect(preDryRun).toMatchObject({
+      action: "dry-run",
+      version: "1.2.3-rc.1",
+      tag: "next",
+    });
+
+    let servedIntegrity = expectedIntegrity;
+    const server = createServer((req, res) => {
+      if (req.url === "/%40xenonbrowser%2Fdesign/1.2.3" || req.url === "/@xenonbrowser%2fdesign/1.2.3") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({ name: "@xenonbrowser/design", version: "1.2.3", dist: { integrity: servedIntegrity } }),
+        );
+        return;
+      }
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "Not found" }));
+    });
+
+    await new Promise<void>((resolveListen) => {
+      server.listen(0, "127.0.0.1", resolveListen);
+    });
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const registryUrl = `http://127.0.0.1:${port}`;
+
+      const { stdout: skippedStdout } = await execFileAsync(
+        process.execPath,
+        [PUBLISH_SCRIPT, stableTgz, "--version", "1.2.3", "--registry", registryUrl],
+        { cwd: REPO_ROOT, encoding: "utf8" },
+      );
+      const skipped = JSON.parse(skippedStdout.trim()) as { action: string; reason: string; integrity: string };
+      expect(skipped).toMatchObject({
+        action: "skipped",
+        reason: "already-published",
+        integrity: expectedIntegrity,
+      });
+
+      servedIntegrity = "sha512-mismatched";
+      let mismatchStderr = "";
+      let mismatchFailed = false;
+      try {
+        await execFileAsync(
+          process.execPath,
+          [PUBLISH_SCRIPT, stableTgz, "--version", "1.2.3", "--registry", registryUrl],
+          { cwd: REPO_ROOT, encoding: "utf8" },
+        );
+      } catch (error) {
+        mismatchFailed = true;
+        mismatchStderr = error instanceof Error && "stderr" in error ? String(error.stderr) : String(error);
+      }
+      expect(mismatchFailed).toBe(true);
+      expect(mismatchStderr).toContain("different integrity");
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolveClose) => {
+        server.close(() => resolveClose());
+      });
+    }
   });
 });

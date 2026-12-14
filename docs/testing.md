@@ -20,7 +20,7 @@ Run `pnpm audit --audit-level high` to check the lockfile, including development
 | --- | --- |
 | Root Markdown (`README.md`, `AGENTS.md`) and `docs/**/*.md` | Neither |
 | `NOTICE.md`, `src/**`, `tests/**` | `design` |
-| Packaging and design test runner scripts (`scripts/pack-package.mjs`, `scripts/verify-package-archive.mjs`, `scripts/test-design.mjs`) | `design` and `tooling` |
+| Packaging, publish, and design test runner scripts (`scripts/pack-package.mjs`, `scripts/publish-npm.mjs`, `scripts/verify-package-archive.mjs`, `scripts/test-design.mjs`) | `design` and `tooling` |
 | Other scripts, hooks, test rules, or duration limits | `tooling` |
 | Workflows, suite selection, toolchain configs, Node or pnpm inputs, or an unknown path | `design`, `tooling`, and `dependencies` |
 
@@ -32,12 +32,12 @@ while a release runs. Version tags cannot be moved or deleted.
 ## Suite commands
 
 - `pnpm run check:design` — runs `oxlint --deny-warnings`, `oxfmt --check`, `tsc --noEmit`, `pnpm run test:design`
-  (shared test rules, Vitest with JUnit duration check), and `pnpm run pack:verify` (deterministic archive build and
-  verification).
+  (shared test rules, Vitest with JUnit duration check), `pnpm run pack:verify` (deterministic archive build and
+  verification), and `pnpm run publish:dry-run` (offline npm publish dry-run verifying tarball integrity parity).
 - `pnpm run check:tooling` — runs `oxlint --deny-warnings`, `oxfmt --check`, `tsc --noEmit`, and `pnpm run test:tooling`
   (shared test rules, Node routing tests, and duration check).
-- `pnpm check` — checks commit whitespace on `HEAD`, then runs lint, format, typecheck, both test suites, and
-  `pack:verify`.
+- `pnpm check` — checks commit whitespace on `HEAD`, then runs lint, format, typecheck, both test suites,
+  `pack:verify`, and `publish:dry-run`.
 
 ## Shared test rules and budgets
 
