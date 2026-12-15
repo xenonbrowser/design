@@ -21,34 +21,21 @@
   }
 
   [data-xn-surface="marketing"] {
+    background:
+      var(--xn-marketing-top-cap),
+      url("../assets/stars.svg") top center / var(--xn-marketing-stars-size) var(--xn-marketing-stars-size) repeat,
+      var(--xn-marketing-field);
     background-color: var(--xn-color-surface);
-    background-image: var(--xn-marketing-top-cap), url("../assets/stars.svg"), var(--xn-marketing-field);
-    background-position:
-      top center,
-      top center,
-      top center;
-    background-size:
-      100% auto,
-      var(--xn-marketing-stars-size) var(--xn-marketing-stars-size),
-      100% 100%;
-    background-repeat: no-repeat, repeat, no-repeat;
   }
 
   [data-xn-surface="marketing"][data-xn-burst="subpage"] {
-    background-image:
-      var(--xn-marketing-top-cap), url("../assets/warp.svg"), url("../assets/stars.svg"), var(--xn-marketing-field);
-    background-position:
-      top center,
-      right calc(var(--xn-marketing-burst-focus) - var(--xn-marketing-burst-reach) / 2) top
-        calc(10rem - var(--xn-marketing-burst-reach) / 2),
-      top center,
-      top center;
-    background-size:
-      100% auto,
-      var(--xn-marketing-burst-reach),
-      var(--xn-marketing-stars-size) var(--xn-marketing-stars-size),
-      100% 100%;
-    background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+    background:
+      var(--xn-marketing-top-cap),
+      url("../assets/warp.svg") right calc(var(--xn-marketing-burst-focus) - var(--xn-marketing-burst-reach) / 2) top
+        calc(10rem - var(--xn-marketing-burst-reach) / 2) / var(--xn-marketing-burst-reach) no-repeat,
+      url("../assets/stars.svg") top center / var(--xn-marketing-stars-size) var(--xn-marketing-stars-size) repeat,
+      var(--xn-marketing-field);
+    background-color: var(--xn-color-surface);
   }
 
   [data-xn-surface] [data-xn-font="display"],
@@ -166,7 +153,9 @@
     [data-xn-surface],
     [data-xn-surface] *,
     [data-xn-surface] *::before,
-    [data-xn-surface] *::after {
+    [data-xn-surface] *::after,
+    [data-xn-warp-ring],
+    [data-xn-warp-glow] {
       scroll-behavior: auto;
       animation: none;
       transition: none;

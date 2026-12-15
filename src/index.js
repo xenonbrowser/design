@@ -26,6 +26,7 @@ export const ASSET_EXPORTS = Object.freeze({
 
 export const EXPORTS = Object.freeze({
   packageJson: "@xenonbrowser/design/package.json",
+  notice: "@xenonbrowser/design/NOTICE.md",
   styles: STYLE_EXPORTS,
   assets: ASSET_EXPORTS,
 });

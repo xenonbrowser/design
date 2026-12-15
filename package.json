@@ -17,6 +17,7 @@
     "./styles/themes.css": "./src/styles/themes.css",
     "./styles/base.css": "./src/styles/base.css",
     "./assets/*": "./src/assets/*",
+    "./NOTICE.md": "./NOTICE.md",
     "./package.json": "./package.json"
   },
   "repository": {

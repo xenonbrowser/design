@@ -182,6 +182,7 @@ function resolveExportsViaNode(packageRoot: string): {
       "@xenonbrowser/design/assets/warp.svg",
       "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
       "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt",
+      "@xenonbrowser/design/NOTICE.md",
       "@xenonbrowser/design/package.json",
     ];
     const resolved = {};
@@ -236,6 +237,7 @@ function buildStaticConsumerFixture(
   const vendorRoot = join(outDir, "vendor/xenon-design");
   cpSync(join(packageRoot, "src/styles"), join(vendorRoot, "styles"), { recursive: true });
   cpSync(join(packageRoot, "src/assets"), join(vendorRoot, "assets"), { recursive: true });
+  cpSync(join(packageRoot, "NOTICE.md"), join(vendorRoot, "NOTICE.md"));
 
   const resolvedExports: Record<string, string> = {};
   for (const specifier of [
@@ -252,6 +254,7 @@ function buildStaticConsumerFixture(
     "@xenonbrowser/design/assets/warp.svg",
     "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
     "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt",
+    "@xenonbrowser/design/NOTICE.md",
     "@xenonbrowser/design/package.json",
   ]) {
     const absPath = resolveExportTarget(packageRoot, specifier);
@@ -284,6 +287,10 @@ function buildStaticConsumerFixture(
 
   walkCss(indexCssPath);
 
+  const expectedStylesheets: Record<string, string> = {
+    "index.html": "./vendor/xenon-design/styles/index.css",
+    "nested/page/index.html": "../../vendor/xenon-design/styles/index.css",
+  };
   const htmlPages = listFilesRecursive(outDir).filter((file) => file.endsWith(".html"));
   expect(htmlPages).toContain("index.html");
   expect(htmlPages).toContain("nested/page/index.html");
@@ -291,6 +298,12 @@ function buildStaticConsumerFixture(
   for (const htmlRel of htmlPages) {
     const htmlPath = join(outDir, htmlRel);
     const html = readFileSync(htmlPath, "utf8");
+    const expectedCssHref = expectedStylesheets[htmlRel];
+    if (expectedCssHref) {
+      expect(html, `${htmlRel} must link the packaged stylesheet at ${expectedCssHref}`).toContain(
+        `<link rel="stylesheet" href="${expectedCssHref}" />`,
+      );
+    }
     expect(html.match(REMOTE_URL_PATTERN), `Remote URL in ${htmlRel}`).toBeNull();
     for (const match of html.matchAll(/(?:href|src)="([^"]+)"/gu)) {
       const ref = match[1];
@@ -364,7 +377,7 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
   expect(cssContent.match(REMOTE_URL_PATTERN)).toBeNull();
 
   const assetFiles = distFiles.filter(
-    (file) => file.endsWith(".svg") || file.endsWith(".woff2") || file.endsWith(".txt"),
+    (file) => file.endsWith(".svg") || file.endsWith(".woff2") || file.endsWith(".txt") || file.endsWith(".md"),
   );
   expect(
     assetFiles.some((file) => file.endsWith(".woff2")),
@@ -373,6 +386,10 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
   expect(
     assetFiles.some((file) => file.endsWith(".txt")),
     "Vite bundle missing Unbounded-LICENSE.txt",
+  ).toBe(true);
+  expect(
+    assetFiles.some((file) => file.endsWith(".md")),
+    "Vite bundle missing NOTICE.md",
   ).toBe(true);
   expect(assetFiles.filter((file) => file.endsWith(".svg")).length).toBeGreaterThanOrEqual(4);
 

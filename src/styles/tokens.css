@@ -212,12 +212,17 @@
 
   /* theme-block:app-dark-auto:start */
   @media (prefers-color-scheme: dark) {
-    :root:not([data-xn-theme="light"]),
-    :root:not([data-xn-theme="light"]) [data-xn-surface="app"]:not([data-xn-theme="light"], [data-xn-theme="light"] *),
+    :root:not([data-xn-theme="light"], [data-xn-surface="marketing"], [data-xn-treatment="marketing"]),
     :root:not([data-xn-theme="light"])
-      [data-xn-treatment="app"]:not([data-xn-theme="light"], [data-xn-theme="light"] *),
+      [data-xn-surface="app"]:not([data-xn-theme="light"], [data-xn-theme="light"] *, [data-xn-treatment="marketing"]),
     :root:not([data-xn-theme="light"])
-      [data-xn-surface="patterned"]:not([data-xn-theme="light"], [data-xn-theme="light"] *) {
+      [data-xn-treatment="app"]:not([data-xn-theme="light"], [data-xn-theme="light"] *, [data-xn-surface="marketing"]),
+    :root:not([data-xn-theme="light"])
+      [data-xn-surface="patterned"]:not(
+        [data-xn-theme="light"],
+        [data-xn-theme="light"] *,
+        [data-xn-treatment="marketing"]
+      ) {
       --xn-color-surface: #0b1121;
       --xn-color-surface-subtle: #121a2f;
       --xn-color-surface-raised: #18223d;

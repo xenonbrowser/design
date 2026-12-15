@@ -5,9 +5,12 @@
 
   /* theme-block:app-dark:start */
   [data-xn-theme="dark"],
-  [data-xn-theme="dark"] [data-xn-surface="app"]:not([data-xn-theme="light"]),
-  [data-xn-theme="dark"] [data-xn-treatment="app"]:not([data-xn-theme="light"]),
-  [data-xn-theme="dark"] [data-xn-surface="patterned"]:not([data-xn-theme="light"]) {
+  [data-xn-theme="dark"]
+    [data-xn-surface="app"]:not([data-xn-theme="light"], [data-xn-theme="dark"] [data-xn-theme="light"] *),
+  [data-xn-theme="dark"]
+    [data-xn-treatment="app"]:not([data-xn-theme="light"], [data-xn-theme="dark"] [data-xn-theme="light"] *),
+  [data-xn-theme="dark"]
+    [data-xn-surface="patterned"]:not([data-xn-theme="light"], [data-xn-theme="dark"] [data-xn-theme="light"] *) {
     color-scheme: dark;
 
     --xn-color-surface: #0b1121;
@@ -170,8 +173,10 @@
   /* theme-block:marketing-light:start */
   [data-xn-theme="light"][data-xn-surface="marketing"],
   [data-xn-theme="light"][data-xn-treatment="marketing"],
-  [data-xn-theme="light"] [data-xn-surface="marketing"]:not([data-xn-theme="dark"]),
-  [data-xn-theme="light"] [data-xn-treatment="marketing"]:not([data-xn-theme="dark"]) {
+  [data-xn-theme="light"]
+    [data-xn-surface="marketing"]:not([data-xn-theme="dark"], [data-xn-theme="light"] [data-xn-theme="dark"] *),
+  [data-xn-theme="light"]
+    [data-xn-treatment="marketing"]:not([data-xn-theme="dark"], [data-xn-theme="light"] [data-xn-theme="dark"] *) {
     color-scheme: light;
 
     --xn-text-body: 1.0625rem;

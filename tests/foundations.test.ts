@@ -250,7 +250,10 @@ describe("@xenonbrowser/design foundations, assets, themes, and tokens", () => {
 
     expect(blocks.appLight).toContain(":root");
     expect(blocks.appDarkAuto).toContain("prefers-color-scheme: dark");
+    expect(blocks.appDarkAuto).toContain('[data-xn-surface="marketing"]');
+    expect(blocks.appDarkAuto).toContain('[data-xn-treatment="marketing"]');
     expect(blocks.appDark).toContain('[data-xn-theme="dark"]');
+    expect(blocks.appDark).toContain('[data-xn-theme="dark"] [data-xn-theme="light"] *');
     expect(blocks.marketingDark).toContain('[data-xn-surface="marketing"]');
     expect(blocks.marketingLight).toContain('[data-xn-theme="light"][data-xn-surface="marketing"]');
 
@@ -334,8 +337,19 @@ describe("@xenonbrowser/design foundations, assets, themes, and tokens", () => {
     expect(strippedBase).toContain('[data-xn-surface="app"]');
     expect(strippedBase).toContain('[data-xn-surface="patterned"]');
     expect(strippedBase).toContain("prefers-reduced-motion: reduce");
+    expect(strippedBase).toContain("[data-xn-warp-ring],\n    [data-xn-warp-glow]");
     expect(strippedBase).toContain("animation: none");
     expect(strippedBase).toContain("transition: none");
+
+    // Marketing surfaces must use the background shorthand so expanded multi-layer
+    // --xn-marketing-field gradients never inherit cycled size/position lists from stars or warp.
+    const marketingBlock = strippedBase.match(/\[data-xn-surface="marketing"\]\s*\{([^}]+)\}/u)?.[1] ?? "";
+    expect(marketingBlock).toContain("background:");
+    expect(marketingBlock).not.toContain("background-size:");
+    const subpageBlock =
+      strippedBase.match(/\[data-xn-surface="marketing"\]\[data-xn-burst="subpage"\]\s*\{([^}]+)\}/u)?.[1] ?? "";
+    expect(subpageBlock).toContain("background:");
+    expect(subpageBlock).not.toContain("background-size:");
 
     // Every url(...) across all shipped stylesheets must be a relative ../assets/... path that resolves on disk.
     for (const styleFile of REQUIRED_STYLE_FILES) {

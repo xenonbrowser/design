@@ -26,6 +26,7 @@ export declare const ASSET_EXPORTS: Readonly<{
 
 export declare const EXPORTS: Readonly<{
   readonly packageJson: "@xenonbrowser/design/package.json";
+  readonly notice: "@xenonbrowser/design/NOTICE.md";
   readonly styles: typeof STYLE_EXPORTS;
   readonly assets: typeof ASSET_EXPORTS;
 }>;

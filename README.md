@@ -16,6 +16,7 @@ Each consumer bundles its own pinned copy so public sites, self-hosted dashboard
 | `@xenonbrowser/design/styles/themes.css` | `src/styles/themes.css` | Explicit light/dark themes and restrained app vs atmospheric marketing treatments inside `@layer xenon.tokens`. |
 | `@xenonbrowser/design/styles/base.css` | `src/styles/base.css` | Scoped `[data-xn-surface]` foundation rules inside `@layer xenon.base`. |
 | `@xenonbrowser/design/assets/*` | `src/assets/*` | Packaged static assets (`symbol.svg`, `stars.svg`, `warp.svg`, `surface-grid.svg`, `fonts/Unbounded.woff2`, `fonts/Unbounded-LICENSE.txt`). |
+| `@xenonbrowser/design/NOTICE.md` | `NOTICE.md` | Provenance, SIL OFL 1.1 notice, and redistribution terms for downstream bundles. |
 | `@xenonbrowser/design/package.json` | `package.json` | Package identity, version, and export map for tooling checks. |
 
 Stylesheets declare `@layer xenon.tokens, xenon.base, xenon.controls;` so consumers can override tokens or layer local styles predictably without a global reset.
@@ -48,10 +49,12 @@ Alternatively, a consumer can install the reproducible release archive (`xenonbr
 
 ### Vite or bundler consumer
 
-Import the stylesheet in your application entry point and apply the scoped surface attribute:
+Import the stylesheet in your application entry point and apply the scoped surface attribute. When redistributing the bundled `Unbounded.woff2` font, also emit `@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt` and `@xenonbrowser/design/NOTICE.md` into your build output:
 
 ```ts
 import "@xenonbrowser/design/styles/index.css";
+import unboundedLicenseUrl from "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt?url";
+import noticeUrl from "@xenonbrowser/design/NOTICE.md?url";
 ```
 
 ```html
@@ -60,7 +63,7 @@ import "@xenonbrowser/design/styles/index.css";
 
 ### Static HTML consumer
 
-Resolve the packaged stylesheet and assets from `node_modules/@xenonbrowser/design` during the static site build, copy `styles/` and `assets/` side by side into the static output directory so relative `url("../assets/...")` paths stay local, and link the stylesheet:
+Resolve the packaged stylesheet, assets, and notice from `node_modules/@xenonbrowser/design` during the static site build, copy `styles/`, `assets/`, and `NOTICE.md` side by side into the static output directory so relative `url("../assets/...")` paths stay local and redistribution notices ship with `Unbounded.woff2`, and link the stylesheet:
 
 ```html
 <link rel="stylesheet" href="./vendor/xenon-design/styles/index.css" />

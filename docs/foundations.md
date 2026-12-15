@@ -94,15 +94,16 @@ Override individual tokens in your own stylesheet without copying the palette or
 All stylesheet `url(...)` declarations inside `src/styles/` use relative `../assets/...` paths (`../assets/fonts/Unbounded.woff2`,
 `../assets/stars.svg`, `../assets/warp.svg`, `../assets/surface-grid.svg`):
 
-- **Static HTML and nested routes:** Copy `src/styles/` and `src/assets/` side by side into your output directory (for
-  example `vendor/xenon-design/styles/` and `vendor/xenon-design/assets/`). Because CSS resolves `url(...)` relative to
-  the stylesheet, pages at `/`, `/nested/page/`, or `file://` resolve every font and SVG locally with no root-relative
-  `/` assumptions.
+- **Static HTML and nested routes:** Copy `src/styles/`, `src/assets/`, and `NOTICE.md` side by side into your output
+  directory (for example `vendor/xenon-design/styles/`, `vendor/xenon-design/assets/`, and `vendor/xenon-design/NOTICE.md`).
+  Because CSS resolves `url(...)` relative to the stylesheet, pages at `/`, `/nested/page/`, or `file://` resolve every
+  font and SVG locally with no root-relative `/` assumptions.
 - **Bundled apps (Vite/Rollup/extensions):** Import `@xenonbrowser/design/styles/index.css` and any needed asset export
-  such as `@xenonbrowser/design/assets/symbol.svg`. Bundlers rewrite relative URLs automatically, including with
-  `base: "./"` for offline extension bundles.
-- **Redistribution notices:** Keep `NOTICE.md` and `src/assets/fonts/Unbounded-LICENSE.txt` whenever redistributing the
-  bundled `Unbounded.woff2` font.
+  such as `@xenonbrowser/design/assets/symbol.svg`, plus `@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt?url`
+  and `@xenonbrowser/design/NOTICE.md?url` so redistributed bundles carry the required notices. Bundlers rewrite relative
+  URLs automatically, including with `base: "./"` for offline extension bundles.
+- **Redistribution notices:** Keep both `NOTICE.md` and `src/assets/fonts/Unbounded-LICENSE.txt` in the final build
+  output whenever redistributing the bundled `Unbounded.woff2` font.
 
 ## Visual comparison with the existing Browser marketing page
 
