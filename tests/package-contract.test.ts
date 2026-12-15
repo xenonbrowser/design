@@ -171,6 +171,9 @@ function resolveExportsViaNode(packageRoot: string): {
     import * as design from "@xenonbrowser/design";
     const specifiers = [
       "@xenonbrowser/design",
+      "@xenonbrowser/design/check",
+      "@xenonbrowser/design/check/update-proposal",
+      "@xenonbrowser/design/check/cli",
       "@xenonbrowser/design/styles",
       "@xenonbrowser/design/styles/index.css",
       "@xenonbrowser/design/styles/fonts.css",
@@ -441,6 +444,18 @@ describe("@xenonbrowser/design package contract", () => {
       types: "./src/index.d.ts",
       import: "./src/index.js",
     });
+    expect(pkg.exports?.["./check"]).toEqual({
+      types: "./src/check/index.d.ts",
+      import: "./src/check/index.js",
+    });
+    expect(pkg.exports?.["./check/update-proposal"]).toEqual({
+      types: "./src/check/update-proposal.d.ts",
+      import: "./src/check/update-proposal.js",
+    });
+    expect(pkg.exports?.["./check/cli"]).toEqual({
+      types: "./src/check/cli.d.ts",
+      import: "./src/check/cli.js",
+    });
     for (const styleExport of REQUIRED_STYLE_EXPORTS) {
       expect(typeof pkg.exports?.[styleExport]).toBe("string");
       const target = join(REPO_ROOT, pkg.exports?.[styleExport] as string);
@@ -523,6 +538,12 @@ describe("@xenonbrowser/design package contract", () => {
     expect(archivedFiles).toContain("NOTICE.md");
     expect(archivedFiles).toContain("src/index.js");
     expect(archivedFiles).toContain("src/index.d.ts");
+    expect(archivedFiles).toContain("src/check/index.js");
+    expect(archivedFiles).toContain("src/check/index.d.ts");
+    expect(archivedFiles).toContain("src/check/update-proposal.js");
+    expect(archivedFiles).toContain("src/check/update-proposal.d.ts");
+    expect(archivedFiles).toContain("src/check/cli.js");
+    expect(archivedFiles).toContain("src/check/cli.d.ts");
     expect(archivedFiles).toContain("src/styles/index.css");
     expect(archivedFiles).toContain("src/styles/fonts.css");
     expect(archivedFiles).toContain("src/styles/tokens.css");

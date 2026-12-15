@@ -9,6 +9,7 @@ Every shipped file in `@xenonbrowser/design` resolves locally from the pinned so
 | Shipped file | Origin / provenance | License & redistribution terms |
 | --- | --- | --- |
 | `src/index.js`, `src/index.d.ts` | Original work of the Xenon Design project (`xenonbrowser/design`). | Distributed with `@xenonbrowser/design`. |
+| `src/check/**/*.js`, `src/check/**/*.d.ts` | Original reusable visual, accessibility, asset drift, and update-proposal checker of `@xenonbrowser/design` (zero runtime dependencies). | Distributed with `@xenonbrowser/design`. |
 | `src/styles/index.css` | Original cascade-layer entry point of `@xenonbrowser/design`. | Distributed with `@xenonbrowser/design`. |
 | `src/styles/fonts.css` | Local `@font-face` declaration referencing `src/assets/fonts/Unbounded.woff2`. | Distributed with `@xenonbrowser/design`. |
 | `src/styles/tokens.css` | Authoritative CSS custom property scale derived from `xenonbrowser/browser` `site/src/style.css` visual foundations. | Distributed with `@xenonbrowser/design`. |
