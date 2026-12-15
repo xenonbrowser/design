@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, rmS
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   buildIsolatedReactViteConsumer,
   buildIsolatedStaticConsumer,
@@ -112,11 +112,30 @@ interface DesignCheckModule {
 
 let cachedBrowser: SharedBrowserHandle | null = null;
 
+let sharedFixtureTemp: ReturnType<typeof mkdtempDisposableSync> | null = null;
+let sharedPkgDir = "";
+let sharedStaticDir = "";
+let sharedViteDistDir = "";
+
+beforeAll(async () => {
+  sharedFixtureTemp = mkdtempDisposableSync(join(tmpdir(), "xenon-design-shared-fixtures-"));
+  sharedPkgDir = packAndExtractIsolatedPackage(REPO_ROOT, join(sharedFixtureTemp.path, "pkg"));
+  sharedStaticDir = join(sharedFixtureTemp.path, "static-out");
+  buildIsolatedStaticConsumer(FIXTURES_DIR, sharedPkgDir, sharedStaticDir);
+  sharedViteDistDir = await buildIsolatedReactViteConsumer(
+    FIXTURES_DIR,
+    sharedPkgDir,
+    join(sharedFixtureTemp.path, "vite-work"),
+  );
+});
+
 afterAll(async () => {
   if (cachedBrowser) {
     await cachedBrowser.close();
     cachedBrowser = null;
   }
+  sharedFixtureTemp?.[Symbol.dispose]();
+  sharedFixtureTemp = null;
 });
 
 async function loadCheckerFromDir(pkgDir: string): Promise<DesignCheckModule> {
@@ -591,23 +610,17 @@ describe("@xenonbrowser/design reusable visual, accessibility, and asset drift c
     expect(closedFake).toBe(false);
   });
 
-  it("consumes the packaged checker from isolated static HTML and React/Vite fixtures across marketing/app profiles, full phone/Duo matrix, focus, reduced motion, large text, light/dark, RTL, and verifies repeated-run stability and committed baselines", async () => {
+  it("consumes the packaged checker from isolated static HTML and React/Vite fixtures across marketing/app profiles, full phone/Duo matrix, focus, reduced motion, large text, light/dark, RTL, and committed baselines", async () => {
     expect(existsSync(CHECK_ENTRY), "Missing reusable checker entry src/check/index.js").toBe(true);
 
-    using temp = mkdtempDisposableSync(join(tmpdir(), "xenon-design-full-matrix-"));
-    const pkgDir = packAndExtractIsolatedPackage(REPO_ROOT, join(temp.path, "pkg"));
-    const mod = await loadCheckerFromDir(pkgDir);
+    const mod = await loadCheckerFromDir(sharedPkgDir);
     const sharedBrowser = await getSharedBrowser(mod);
-
-    const staticDir = join(temp.path, "static-out");
-    buildIsolatedStaticConsumer(FIXTURES_DIR, pkgDir, staticDir);
-    const viteDistDir = await buildIsolatedReactViteConsumer(FIXTURES_DIR, pkgDir, join(temp.path, "vite-work"));
 
     const allViewportIds = mod.VIEWPORT_MATRIX.map((v) => v.id);
     const config = createRepoDesignCheckConfig({
-      pkgDir,
-      staticDir,
-      viteDistDir,
+      pkgDir: sharedPkgDir,
+      staticDir: sharedStaticDir,
+      viteDistDir: sharedViteDistDir,
       viewportsByTarget: {
         staticMarketing: allViewportIds,
         staticControls: allViewportIds,
@@ -641,27 +654,34 @@ describe("@xenonbrowser/design reusable visual, accessibility, and asset drift c
       new Set(["light", "dark", "reduced-motion", "large-text", "rtl", "keyboard-focus"]),
     );
 
-    // Repeated-run stability: capturing the exact snapshot set again must produce 0 changed pixels.
-    const run2 = await mod.runDesignChecks(
-      {
-        ...config,
-        visual: {
-          ...config.visual,
-          artifactDir: join(temp.path, "artifacts-run2"),
-        },
-      },
-      { sharedBrowser, cwd: REPO_ROOT, skipMatrix: true },
-    );
-    expect(run2.ok).toBe(true);
-    expect(run2.browserAudit?.visualResults.length).toBe(run1.browserAudit?.visualResults.length);
-    for (const snap of run2.browserAudit?.visualResults ?? []) {
-      expect(snap.status, `Snapshot ${snap.id} was unstable across repeated runs`).toBe("matched");
-      expect(snap.diffPixels, `Snapshot ${snap.id} drifted by ${snap.diffPixels}px`).toBe(0);
-    }
-
     // Artifacts were generated for inspection.
     expect(existsSync(run1.artifacts?.reportJsonPath ?? "")).toBe(true);
     expect(existsSync(run1.artifacts?.reportHtmlPath ?? "")).toBe(true);
     expect((run1.artifacts?.captureFiles ?? []).length).toBe(12);
+  });
+
+  it("verifies repeated-run deterministic visual stability against committed baselines with zero changed pixels", async () => {
+    expect(existsSync(CHECK_ENTRY), "Missing reusable checker entry src/check/index.js").toBe(true);
+
+    using temp = mkdtempDisposableSync(join(tmpdir(), "xenon-design-repeat-run-"));
+    const mod = await loadCheckerFromDir(sharedPkgDir);
+    const sharedBrowser = await getSharedBrowser(mod);
+
+    const config = createRepoDesignCheckConfig({
+      pkgDir: sharedPkgDir,
+      staticDir: sharedStaticDir,
+      viteDistDir: sharedViteDistDir,
+      baselineDir: BASELINES_DIR,
+      artifactDir: join(temp.path, "artifacts-run2"),
+      saveEvidence: false,
+    });
+
+    const run2 = await mod.runDesignChecks(config, { sharedBrowser, cwd: REPO_ROOT, skipMatrix: true });
+    expect(run2.ok).toBe(true);
+    expect(run2.browserAudit?.visualResults.length).toBe(12);
+    for (const snap of run2.browserAudit?.visualResults ?? []) {
+      expect(snap.status, `Snapshot ${snap.id} was unstable across repeated runs`).toBe("matched");
+      expect(snap.diffPixels, `Snapshot ${snap.id} drifted by ${snap.diffPixels}px`).toBe(0);
+    }
   });
 });
