@@ -229,27 +229,34 @@ async function attachOfflineContextGuard(context, serverPort, onThirdPartyBlock)
     }
   };
 
-  await context.route("**/*", async (/** @type {any} */ route) => {
-    const reqUrl = route.request().url();
-    if (reqUrl.startsWith("data:") || reqUrl.startsWith("blob:") || isLoopbackAllowed(reqUrl)) {
-      await route.continue();
-      return;
-    }
-    onThirdPartyBlock(reqUrl);
-    await route.abort("blockedbyclient");
-  });
-
-  if (typeof context.routeWebSocket === "function") {
-    await context.routeWebSocket("**/*", (/** @type {any} */ ws) => {
-      const wsUrl = String(ws.url());
-      if (isLoopbackAllowed(wsUrl)) {
-        ws.connectToServer();
+  /** @type {Promise<unknown>[]} */
+  const setupTasks = [
+    context.route("**/*", async (/** @type {any} */ route) => {
+      const reqUrl = route.request().url();
+      if (reqUrl.startsWith("data:") || reqUrl.startsWith("blob:") || isLoopbackAllowed(reqUrl)) {
+        await route.continue();
         return;
       }
-      onThirdPartyBlock(wsUrl);
-      ws.close({ code: 1008, reason: "Blocked unexpected third-party WebSocket" });
-    });
+      onThirdPartyBlock(reqUrl);
+      await route.abort("blockedbyclient");
+    }),
+  ];
+
+  if (typeof context.routeWebSocket === "function") {
+    setupTasks.push(
+      context.routeWebSocket("**/*", (/** @type {any} */ ws) => {
+        const wsUrl = String(ws.url());
+        if (isLoopbackAllowed(wsUrl)) {
+          ws.connectToServer();
+          return;
+        }
+        onThirdPartyBlock(wsUrl);
+        ws.close({ code: 1008, reason: "Blocked unexpected third-party WebSocket" });
+      }),
+    );
   }
+
+  await Promise.all(setupTasks);
 }
 
 /**
@@ -483,6 +490,7 @@ function normalizeCssValue(val) {
  *   cwd?: string;
  *   playwright?: any;
  *   deferBaselineCommit?: boolean;
+ *   skipMatrix?: boolean;
  * }} [options]
  */
 export async function runBrowserAudit(config, options = {}) {
@@ -558,628 +566,679 @@ export async function runBrowserAudit(config, options = {}) {
         servers.push(server);
         const entryUrl = `${server.baseUrl}/${target.entryPath.replace(/^\/+/u, "")}`;
 
-        const settledViewports = await mapSettledWithConcurrency(target.viewports, 4, async (viewport) => {
-          /** @type {BrowserAuditFinding[]} */
-          const viewportFindings = [];
-          /** @type {Array<{ targetId: string; profile: string; viewport: string; mode: string; ok: boolean; findings: BrowserAuditFinding[] }>} */
-          const viewportMatrixResults = [];
-
-          // Run each configured mode in its own pre-configured context so mount-time media,
-          // direction, large-text, and runtime errors are faithfully isolated and attributed.
-          for (const mode of target.modes) {
-            const colorScheme = mode === "dark" || mode === "reduced-motion" ? "dark" : "light";
-            const reducedMotion = mode === "reduced-motion" ? "reduce" : "no-preference";
-            const context = await browserHandle.browser.newContext({
-              viewport: { width: viewport.width, height: viewport.height },
-              deviceScaleFactor: viewport.deviceScaleFactor,
-              hasTouch: viewport.hasTouch,
-              isMobile: viewport.isMobile,
-              colorScheme,
-              reducedMotion,
-              serviceWorkers: "block",
-            });
-
-            try {
-              await context.addInitScript(
-                buildModeInitScript({ isoString: config.visual.syntheticClockIso, mode, freezeMotion: false }),
-              );
-
+        const settledViewports = options.skipMatrix
+          ? []
+          : await mapSettledWithConcurrency(target.viewports, 4, async (viewport) => {
               /** @type {BrowserAuditFinding[]} */
-              const modeFindings = [];
-              /** @type {Set<string>} */
-              const blockedThirdPartyUrls = new Set();
+              const viewportFindings = [];
+              /** @type {Array<{ targetId: string; profile: string; viewport: string; mode: string; ok: boolean; findings: BrowserAuditFinding[] }>} */
+              const viewportMatrixResults = [];
 
-              /** @param {BrowserAuditFinding} finding */
-              function recordModeFinding(finding) {
-                modeFindings.push(finding);
-                viewportFindings.push(finding);
-              }
+              const combineKeyboardIntoLight =
+                target.modes.includes("light") && target.modes.includes("keyboard-focus");
 
-              await attachOfflineContextGuard(context, server.port, (reqUrl) => {
-                blockedThirdPartyUrls.add(reqUrl);
-                recordModeFinding({
-                  rule: "unexpected-third-party-request",
-                  severity: "error",
-                  target: target.id,
-                  viewport: viewport.id,
-                  mode,
-                  message: `Blocked unexpected third-party runtime request: ${reqUrl}`,
-                });
-              });
-
-              const page = await context.newPage();
-              page.on("response", (/** @type {any} */ res) => {
-                if (res.status() >= 400) {
-                  recordModeFinding({
-                    rule: "broken-runtime-asset",
-                    severity: "error",
-                    target: target.id,
-                    viewport: viewport.id,
-                    mode,
-                    message: `HTTP ${res.status()} loading local resource ${res.url()}`,
-                  });
+              // Run each configured mode in its own pre-configured context so mount-time media,
+              // direction, large-text, and runtime errors are faithfully isolated and attributed.
+              for (const mode of target.modes) {
+                if (combineKeyboardIntoLight && mode === "keyboard-focus") {
+                  continue;
                 }
-              });
-              page.on("requestfailed", (/** @type {any} */ req) => {
-                const url = req.url();
-                if (blockedThirdPartyUrls.has(url)) return;
-                recordModeFinding({
-                  rule: "broken-runtime-asset",
-                  severity: "error",
-                  target: target.id,
-                  viewport: viewport.id,
-                  mode,
-                  message: `Failed loading resource ${url}: ${req.failure()?.errorText ?? "unknown error"}`,
+                const colorScheme = mode === "dark" || mode === "reduced-motion" ? "dark" : "light";
+                const reducedMotion = mode === "reduced-motion" ? "reduce" : "no-preference";
+                const context = await browserHandle.browser.newContext({
+                  viewport: { width: viewport.width, height: viewport.height },
+                  deviceScaleFactor: viewport.deviceScaleFactor,
+                  hasTouch: viewport.hasTouch,
+                  isMobile: viewport.isMobile,
+                  colorScheme,
+                  reducedMotion,
+                  serviceWorkers: "block",
                 });
-              });
-              page.on("pageerror", (/** @type {Error} */ err) => {
-                recordModeFinding({
-                  rule: "runtime-page-error",
-                  severity: "error",
-                  target: target.id,
-                  viewport: viewport.id,
-                  mode,
-                  message: `Uncaught page error: ${err.message}`,
-                });
-              });
 
-              await page.goto(entryUrl, { waitUntil: "load" });
-              await page.evaluate(
-                async (/** @type {{ nextDir: string; isLargeText: boolean }} */ { nextDir, isLargeText }) => {
-                  document.documentElement.dir = nextDir;
-                  if (isLargeText && !document.getElementById("__xn_check_mode_style__")) {
-                    const style = document.createElement("style");
-                    style.id = "__xn_check_mode_style__";
-                    style.textContent = "html { font-size: 200% !important; }";
-                    (document.head || document.documentElement).appendChild(style);
-                  }
-                  await document.fonts.ready;
-                  await new Promise((resolveRaf) => {
-                    requestAnimationFrame(() => requestAnimationFrame(resolveRaf));
-                  });
-                  if (document.activeElement instanceof HTMLElement) {
-                    document.activeElement.blur();
-                  }
-                  window.scrollTo(0, 0);
-                },
-                { nextDir: mode === "rtl" ? "rtl" : "ltr", isLargeText: mode === "large-text" },
-              );
+                try {
+                  /** @type {BrowserAuditFinding[]} */
+                  const modeFindings = [];
+                  /** @type {BrowserAuditFinding[]} */
+                  const keyboardFocusFindings = [];
+                  let activePhase = mode;
+                  /** @type {Set<string>} */
+                  const blockedThirdPartyUrls = new Set();
 
-              // Evaluate DOM tokens, contrast, assets, accessibility, overflow, RTL, reduced motion, and large text.
-              const evalResult = await page.evaluate(
-                async (
-                  /** @type {{ currentMode: string; isTouch: boolean; expectedProfiles: string[]; colorSchemeNow: string; expectedViewportWidth: number }} */ {
-                    currentMode,
-                    isTouch,
-                    expectedProfiles,
-                    colorSchemeNow,
-                    expectedViewportWidth,
-                  },
-                ) => {
-                  /** @type {Array<{ rule: string; message: string; profile?: string }>} */
-                  const issues = [];
-                  /** @type {Array<{ surfaceType: string; resolvedThemeKey: string; tokens: Record<string, string> }>} */
-                  const surfaceSnapshots = [];
-
-                  // 1. Horizontal overflow & mobile layout-viewport shrink check (desktop, phone, Duo, RTL, 200% large text).
-                  const docOverflow = document.documentElement.scrollWidth - window.innerWidth;
-                  if (docOverflow > 1) {
-                    issues.push({
-                      rule: "layout-overflow",
-                      message: `Horizontal overflow of ${docOverflow}px (scrollWidth=${document.documentElement.scrollWidth}, innerWidth=${window.innerWidth})`,
-                    });
-                  }
-                  if (
-                    window.innerWidth > expectedViewportWidth + 1 ||
-                    document.documentElement.scrollWidth > expectedViewportWidth + 1
-                  ) {
-                    issues.push({
-                      rule: "layout-overflow",
-                      message: `Layout viewport expanded beyond ${expectedViewportWidth}px (innerWidth=${window.innerWidth}, scrollWidth=${document.documentElement.scrollWidth})`,
-                    });
-                  }
-                  const vvScale = window.visualViewport?.scale ?? 1;
-                  if (Math.abs(vvScale - 1) > 0.05) {
-                    issues.push({
-                      rule: "layout-overflow",
-                      message: `Unexpected mobile visual viewport scale ${vvScale.toFixed(2)} (expected 1.00)`,
-                    });
-                  }
-
-                  // 2. Broken <img> elements (eagerly load deferred lazy images first) & loaded Unbounded font.
-                  const visibleImgs = [...document.querySelectorAll("img")].filter((img) => {
-                    const style = getComputedStyle(img);
-                    return style.display !== "none" && style.visibility !== "hidden";
-                  });
-                  await Promise.all(
-                    visibleImgs.map(async (img) => {
-                      if (img.complete) return;
-                      if (img.loading === "lazy") {
-                        img.loading = "eager";
-                      }
-                      await new Promise((resolveImg) => {
-                        if (img.complete) {
-                          resolveImg(undefined);
-                          return;
-                        }
-                        const done = () => resolveImg(undefined);
-                        img.addEventListener("load", done, { once: true });
-                        img.addEventListener("error", done, { once: true });
-                      });
-                    }),
-                  );
-                  for (const img of visibleImgs) {
-                    if (!img.complete || img.naturalWidth === 0) {
-                      issues.push({
-                        rule: "broken-runtime-asset",
-                        message: `Broken image element src="${img.getAttribute("src") ?? ""}"`,
-                      });
-                    }
-                  }
-
-                  const usesDisplayFont = Boolean(
-                    document.querySelector('[data-xn-font="display"], [data-xn-surface="marketing"] h1'),
-                  );
-                  if (usesDisplayFont) {
-                    let unboundedLoaded = false;
-                    for (const face of document.fonts) {
-                      if (face.family.replaceAll('"', "").toLowerCase() === "unbounded" && face.status === "loaded") {
-                        unboundedLoaded = true;
-                        break;
-                      }
-                    }
-                    if (!unboundedLoaded) {
-                      issues.push({
-                        rule: "broken-runtime-asset",
-                        message: 'Bundled display font "Unbounded" did not load cleanly in document.fonts',
-                      });
-                    }
-                  }
-
-                  // 3. Surface token & contrast inspection per profile.
-                  const surfaces = [...document.querySelectorAll("[data-xn-surface]")];
-                  const seenProfiles = new Set();
-                  for (const el of surfaces) {
-                    const surfaceAttr = el.getAttribute("data-xn-surface") ?? "app";
-                    const profile = surfaceAttr === "marketing" ? "marketing" : "app";
-                    seenProfiles.add(profile);
-
-                    const closestThemeEl = el.closest("[data-xn-theme]");
-                    const explicitTheme = closestThemeEl?.getAttribute("data-xn-theme");
-                    let resolvedThemeKey;
-                    if (profile === "marketing") {
-                      resolvedThemeKey = explicitTheme === "light" ? "marketing-light" : "marketing-dark";
+                  /** @param {BrowserAuditFinding} finding */
+                  function recordModeFinding(finding) {
+                    const attributed = activePhase === mode ? finding : { ...finding, mode: activePhase };
+                    if (activePhase === "keyboard-focus" && mode === "light") {
+                      keyboardFocusFindings.push(attributed);
                     } else {
-                      const isDark = explicitTheme === "dark" || (!explicitTheme && colorSchemeNow === "dark");
-                      resolvedThemeKey = isDark ? "app-dark" : "app-light";
+                      modeFindings.push(attributed);
                     }
-
-                    const cs = getComputedStyle(el);
-                    /** @type {Record<string, string>} */
-                    const tokenValues = {};
-                    for (const tok of [
-                      "--xn-color-surface",
-                      "--xn-color-text",
-                      "--xn-color-text-secondary",
-                      "--xn-color-text-muted",
-                      "--xn-color-accent",
-                      "--xn-color-link",
-                      "--xn-focus-color",
-                      "--xn-duration-fast",
-                      "--xn-duration-normal",
-                    ]) {
-                      tokenValues[tok] = cs.getPropertyValue(tok).trim();
-                    }
-                    surfaceSnapshots.push({ surfaceType: profile, resolvedThemeKey, tokens: tokenValues });
+                    viewportFindings.push(attributed);
                   }
 
-                  for (const expectedProfile of expectedProfiles) {
-                    if (!seenProfiles.has(expectedProfile)) {
-                      issues.push({
-                        rule: "missing-profile-surface",
-                        profile: expectedProfile,
-                        message: `Expected [data-xn-surface] for profile "${expectedProfile}" was not rendered`,
-                      });
-                    }
-                  }
-
-                  // 4. Live accessible controls, form labels & coarse touch-target checks.
-                  const hasValidRenderedIdRefs = (/** @type {Element} */ el, /** @type {string} */ attr) => {
-                    const tokens = (el.getAttribute(attr) ?? "").trim().split(/\s+/u).filter(Boolean);
-                    return tokens.length > 0 && tokens.every((id) => Boolean(document.getElementById(id)));
-                  };
-
-                  for (const btn of document.querySelectorAll("[data-xn-button]")) {
-                    const tag = btn.tagName.toLowerCase();
-                    if (tag !== "button" && !(tag === "a" && btn.hasAttribute("href"))) {
-                      issues.push({
-                        rule: "divergent-control",
-                        message: `Non-native <${tag} data-xn-button> in rendered DOM`,
-                      });
-                    }
-                    if (btn.getAttribute("data-xn-button") === "icon") {
-                      const ariaLabel = btn.getAttribute("aria-label")?.trim() ?? "";
-                      const hasName = Boolean(ariaLabel) || hasValidRenderedIdRefs(btn, "aria-labelledby");
-                      if (!hasName) {
-                        issues.push({
-                          rule: "inaccessible-control",
-                          message: "Rendered icon button lacks accessible name (aria-label / aria-labelledby)",
-                        });
-                      }
-                      if (!btn.getAttribute("data-xn-tooltip")?.trim()) {
-                        issues.push({
-                          rule: "inaccessible-control",
-                          message: "Rendered icon button lacks data-xn-tooltip",
-                        });
-                      }
-                    }
-                    if (isTouch) {
-                      const rect = btn.getBoundingClientRect();
-                      if (rect.width > 0 && rect.height > 0) {
-                        const beforeCs = getComputedStyle(btn, "::before");
-                        const hitW = Math.max(rect.width, Number.parseFloat(beforeCs.width) || 0);
-                        const hitH = Math.max(rect.height, Number.parseFloat(beforeCs.height) || 0);
-                        if (hitW < 43.5 || hitH < 43.5) {
-                          issues.push({
-                            rule: "inaccessible-control",
-                            message: `Touch target below 44px on coarse-pointer viewport (${Math.round(hitW)}x${Math.round(hitH)}px)`,
-                          });
-                        }
-                      }
-                    }
-                  }
-
-                  for (const ctrl of document.querySelectorAll("input, select, textarea")) {
-                    if (
-                      (ctrl instanceof HTMLInputElement && ctrl.type === "hidden") ||
-                      ctrl.getAttribute("tabindex") === "-1"
-                    ) {
-                      continue;
-                    }
-                    const ctrlStyle = getComputedStyle(ctrl);
-                    if (ctrlStyle.display === "none" || ctrlStyle.visibility === "hidden") continue;
-                    const rawLabels =
-                      "labels" in ctrl ? /** @type {NodeListOf<HTMLLabelElement> | null} */ (ctrl.labels) : null;
-                    const labels = rawLabels ? [...rawLabels] : [];
-                    const hasAssociatedLabel = labels.some(
-                      (lbl) => Boolean(lbl.textContent?.trim()) || Boolean(lbl.getAttribute("aria-label")?.trim()),
-                    );
-                    const hasName =
-                      hasAssociatedLabel ||
-                      Boolean(ctrl.getAttribute("aria-label")?.trim()) ||
-                      hasValidRenderedIdRefs(ctrl, "aria-labelledby");
-                    if (!hasName) {
-                      issues.push({
-                        rule: "inaccessible-control",
-                        message: `Rendered form control <${ctrl.tagName.toLowerCase()}> missing associated label`,
-                      });
-                    }
-                    if (
-                      ctrl.getAttribute("aria-invalid") === "true" &&
-                      !hasValidRenderedIdRefs(ctrl, "aria-describedby")
-                    ) {
-                      issues.push({
-                        rule: "inaccessible-control",
-                        message: `Rendered invalid form control <${ctrl.tagName.toLowerCase()}> missing valid aria-describedby reference`,
-                      });
-                    }
-                  }
-
-                  for (const dlg of document.querySelectorAll("dialog[data-xn-dialog]")) {
-                    if (!hasValidRenderedIdRefs(dlg, "aria-labelledby")) {
-                      issues.push({
-                        rule: "inaccessible-control",
-                        message: "Rendered dialog missing valid aria-labelledby target",
-                      });
-                    }
-                  }
-
-                  for (const nav of document.querySelectorAll("nav")) {
-                    const hasNavName =
-                      Boolean(nav.getAttribute("aria-label")?.trim()) || hasValidRenderedIdRefs(nav, "aria-labelledby");
-                    if (!hasNavName) {
-                      issues.push({
-                        rule: "inaccessible-control",
-                        message: "Rendered <nav> landmark missing accessible name (aria-label / aria-labelledby)",
-                      });
-                    }
-                  }
-
-                  // 5. Mode-specific live runtime assertions.
-                  if (currentMode === "reduced-motion") {
-                    const rootCs = getComputedStyle(document.documentElement);
-                    const fastDur = rootCs.getPropertyValue("--xn-duration-fast").trim();
-                    if (!/^0(?:m?s)?$/u.test(fastDur)) {
-                      issues.push({
-                        rule: "reduced-motion-violation",
-                        message: `Expected --xn-duration-fast: 0ms/0s under prefers-reduced-motion, got "${fastDur}"`,
-                      });
-                    }
-                    for (const animEl of document.querySelectorAll(
-                      "[data-xn-spinner], [data-xn-warp-ring], [data-xn-skeleton]",
-                    )) {
-                      const acs = getComputedStyle(animEl);
-                      if (acs.animationName !== "none") {
-                        issues.push({
-                          rule: "reduced-motion-violation",
-                          message: `Element retained active animation "${acs.animationName}" under prefers-reduced-motion`,
-                        });
-                      }
-                    }
-                  }
-
-                  if (currentMode === "large-text") {
-                    const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-                    if (!Number.isFinite(rootFontSize) || rootFontSize < 30) {
-                      issues.push({
-                        rule: "large-text-violation",
-                        message: `Expected 200% root font-size (>=30px), got ${rootFontSize}px`,
-                      });
-                    }
-                    for (const input of document.querySelectorAll("input[data-xn-input]")) {
-                      if (input instanceof HTMLInputElement && input.clientHeight > 0) {
-                        const fontSize = Number.parseFloat(getComputedStyle(input).fontSize);
-                        if (fontSize < 30) {
-                          issues.push({
-                            rule: "large-text-violation",
-                            message: `Input font-size did not scale proportionally at 200% zoom (${fontSize}px)`,
-                          });
-                        }
-                      }
-                    }
-                  }
-
-                  if (currentMode === "rtl") {
-                    if (getComputedStyle(document.documentElement).direction !== "rtl") {
-                      issues.push({
-                        rule: "rtl-violation",
-                        message: "Document failed to resolve direction: rtl",
-                      });
-                    }
-                    for (const codeEl of document.querySelectorAll(
-                      "[data-xn-code-block], [data-xn-code-input], [data-xn-code-group]",
-                    )) {
-                      if (getComputedStyle(codeEl).direction !== "ltr") {
-                        issues.push({
-                          rule: "rtl-violation",
-                          message: "Verification/recovery code control failed to stay LTR-isolated inside RTL layout",
-                        });
-                      }
-                    }
-                  }
-
-                  return { issues, surfaceSnapshots };
-                },
-                {
-                  currentMode: mode,
-                  isTouch: viewport.hasTouch,
-                  expectedProfiles: target.profiles,
-                  colorSchemeNow: colorScheme,
-                  expectedViewportWidth: viewport.width,
-                },
-              );
-
-              for (const issue of evalResult.issues) {
-                recordModeFinding({
-                  rule: issue.rule,
-                  severity: /** @type {const} */ ("error"),
-                  target: target.id,
-                  viewport: viewport.id,
-                  mode,
-                  message: issue.message,
-                });
-              }
-
-              // Verify computed surface semantic tokens & WCAG AA contrast against authoritative package-spec.
-              for (const surf of evalResult.surfaceSnapshots) {
-                const expected =
-                  expectedTokenTables[/** @type {keyof typeof expectedTokenTables} */ (surf.resolvedThemeKey)];
-                if (expected) {
-                  for (const tok of [
-                    "--xn-color-surface",
-                    "--xn-color-text",
-                    "--xn-color-accent",
-                    "--xn-color-link",
-                    "--xn-focus-color",
-                  ]) {
-                    const actualVal = normalizeCssValue(surf.tokens[tok] ?? "");
-                    const expVal = normalizeCssValue(expected[tok] ?? "");
-                    if (expVal && actualVal !== expVal) {
+                  const [, , page] = await Promise.all([
+                    context.addInitScript(
+                      buildModeInitScript({ isoString: config.visual.syntheticClockIso, mode, freezeMotion: false }),
+                    ),
+                    attachOfflineContextGuard(context, server.port, (reqUrl) => {
+                      blockedThirdPartyUrls.add(reqUrl);
                       recordModeFinding({
-                        rule: "token-drift",
-                        severity: /** @type {const} */ ("error"),
+                        rule: "unexpected-third-party-request",
+                        severity: "error",
                         target: target.id,
                         viewport: viewport.id,
                         mode,
-                        message: `Computed token drift on ${surf.resolvedThemeKey}: ${tok} expected "${expVal}", got "${actualVal}"`,
+                        message: `Blocked unexpected third-party runtime request: ${reqUrl}`,
+                      });
+                    }),
+                    context.newPage(),
+                  ]);
+                  page.on("response", (/** @type {any} */ res) => {
+                    if (res.status() >= 400) {
+                      recordModeFinding({
+                        rule: "broken-runtime-asset",
+                        severity: "error",
+                        target: target.id,
+                        viewport: viewport.id,
+                        mode,
+                        message: `HTTP ${res.status()} loading local resource ${res.url()}`,
                       });
                     }
-                  }
-                }
-                const surfaceBg = surf.tokens["--xn-color-surface"];
-                for (const fgTok of ["--xn-color-text", "--xn-color-text-secondary"]) {
-                  const ratio = contrastRatioCss(surf.tokens[fgTok] ?? "", surfaceBg ?? "");
-                  if (ratio !== null && ratio < 4.5) {
+                  });
+                  page.on("requestfailed", (/** @type {any} */ req) => {
+                    const url = req.url();
+                    if (blockedThirdPartyUrls.has(url)) return;
                     recordModeFinding({
-                      rule: "inaccessible-control",
+                      rule: "broken-runtime-asset",
+                      severity: "error",
+                      target: target.id,
+                      viewport: viewport.id,
+                      mode,
+                      message: `Failed loading resource ${url}: ${req.failure()?.errorText ?? "unknown error"}`,
+                    });
+                  });
+                  page.on("pageerror", (/** @type {Error} */ err) => {
+                    recordModeFinding({
+                      rule: "runtime-page-error",
+                      severity: "error",
+                      target: target.id,
+                      viewport: viewport.id,
+                      mode,
+                      message: `Uncaught page error: ${err.message}`,
+                    });
+                  });
+
+                  await page.goto(entryUrl, { waitUntil: "load" });
+
+                  // Settle fonts/layout and evaluate DOM tokens, contrast, assets, accessibility, overflow, RTL, reduced motion, and large text in one IPC round-trip.
+                  const evalResult = await page.evaluate(
+                    async (
+                      /** @type {{ currentMode: string; isTouch: boolean; expectedProfiles: string[]; colorSchemeNow: string; expectedViewportWidth: number }} */ {
+                        currentMode,
+                        isTouch,
+                        expectedProfiles,
+                        colorSchemeNow,
+                        expectedViewportWidth,
+                      },
+                    ) => {
+                      document.documentElement.dir = currentMode === "rtl" ? "rtl" : "ltr";
+                      if (currentMode === "large-text" && !document.getElementById("__xn_check_mode_style__")) {
+                        const style = document.createElement("style");
+                        style.id = "__xn_check_mode_style__";
+                        style.textContent = "html { font-size: 200% !important; }";
+                        (document.head || document.documentElement).appendChild(style);
+                      }
+                      await document.fonts.ready;
+                      await new Promise((resolveRaf) => {
+                        requestAnimationFrame(() => requestAnimationFrame(resolveRaf));
+                      });
+                      if (document.activeElement instanceof HTMLElement) {
+                        document.activeElement.blur();
+                      }
+                      window.scrollTo(0, 0);
+
+                      /** @type {Array<{ rule: string; message: string; profile?: string }>} */
+                      const issues = [];
+                      /** @type {Array<{ surfaceType: string; resolvedThemeKey: string; tokens: Record<string, string> }>} */
+                      const surfaceSnapshots = [];
+
+                      // 1. Horizontal overflow & mobile layout-viewport shrink check (desktop, phone, Duo, RTL, 200% large text).
+                      const docOverflow = document.documentElement.scrollWidth - window.innerWidth;
+                      if (docOverflow > 1) {
+                        issues.push({
+                          rule: "layout-overflow",
+                          message: `Horizontal overflow of ${docOverflow}px (scrollWidth=${document.documentElement.scrollWidth}, innerWidth=${window.innerWidth})`,
+                        });
+                      }
+                      if (
+                        window.innerWidth > expectedViewportWidth + 1 ||
+                        document.documentElement.scrollWidth > expectedViewportWidth + 1
+                      ) {
+                        issues.push({
+                          rule: "layout-overflow",
+                          message: `Layout viewport expanded beyond ${expectedViewportWidth}px (innerWidth=${window.innerWidth}, scrollWidth=${document.documentElement.scrollWidth})`,
+                        });
+                      }
+                      const vvScale = window.visualViewport?.scale ?? 1;
+                      if (Math.abs(vvScale - 1) > 0.05) {
+                        issues.push({
+                          rule: "layout-overflow",
+                          message: `Unexpected mobile visual viewport scale ${vvScale.toFixed(2)} (expected 1.00)`,
+                        });
+                      }
+
+                      // 2. Broken <img> elements (eagerly load deferred lazy images first) & loaded Unbounded font.
+                      const visibleImgs = [...document.querySelectorAll("img")].filter((img) => {
+                        const style = getComputedStyle(img);
+                        return style.display !== "none" && style.visibility !== "hidden";
+                      });
+                      await Promise.all(
+                        visibleImgs.map(async (img) => {
+                          if (img.complete) return;
+                          if (!img.currentSrc && !img.getAttribute("src") && !img.getAttribute("srcset")) return;
+                          if (img.loading === "lazy") {
+                            img.loading = "eager";
+                          }
+                          await new Promise((resolveImg) => {
+                            if (img.complete) {
+                              resolveImg(undefined);
+                              return;
+                            }
+                            const done = () => resolveImg(undefined);
+                            img.addEventListener("load", done, { once: true });
+                            img.addEventListener("error", done, { once: true });
+                          });
+                        }),
+                      );
+                      for (const img of visibleImgs) {
+                        if (!img.complete || img.naturalWidth === 0) {
+                          issues.push({
+                            rule: "broken-runtime-asset",
+                            message: `Broken image element src="${img.getAttribute("src") ?? ""}"`,
+                          });
+                        }
+                      }
+
+                      const usesDisplayFont = Boolean(
+                        document.querySelector('[data-xn-font="display"], [data-xn-surface="marketing"] h1'),
+                      );
+                      if (usesDisplayFont) {
+                        let unboundedLoaded = false;
+                        for (const face of document.fonts) {
+                          if (
+                            face.family.replaceAll('"', "").toLowerCase() === "unbounded" &&
+                            face.status === "loaded"
+                          ) {
+                            unboundedLoaded = true;
+                            break;
+                          }
+                        }
+                        if (!unboundedLoaded) {
+                          issues.push({
+                            rule: "broken-runtime-asset",
+                            message: 'Bundled display font "Unbounded" did not load cleanly in document.fonts',
+                          });
+                        }
+                      }
+
+                      // 3. Surface token & contrast inspection per profile.
+                      const surfaces = [...document.querySelectorAll("[data-xn-surface]")];
+                      const seenProfiles = new Set();
+                      for (const el of surfaces) {
+                        const surfaceAttr = el.getAttribute("data-xn-surface") ?? "app";
+                        const profile = surfaceAttr === "marketing" ? "marketing" : "app";
+                        seenProfiles.add(profile);
+
+                        const closestThemeEl = el.closest("[data-xn-theme]");
+                        const explicitTheme = closestThemeEl?.getAttribute("data-xn-theme");
+                        let resolvedThemeKey;
+                        if (profile === "marketing") {
+                          resolvedThemeKey = explicitTheme === "light" ? "marketing-light" : "marketing-dark";
+                        } else {
+                          const isDark = explicitTheme === "dark" || (!explicitTheme && colorSchemeNow === "dark");
+                          resolvedThemeKey = isDark ? "app-dark" : "app-light";
+                        }
+
+                        const cs = getComputedStyle(el);
+                        /** @type {Record<string, string>} */
+                        const tokenValues = {};
+                        for (const tok of [
+                          "--xn-color-surface",
+                          "--xn-color-text",
+                          "--xn-color-text-secondary",
+                          "--xn-color-text-muted",
+                          "--xn-color-accent",
+                          "--xn-color-link",
+                          "--xn-focus-color",
+                          "--xn-duration-fast",
+                          "--xn-duration-normal",
+                        ]) {
+                          tokenValues[tok] = cs.getPropertyValue(tok).trim();
+                        }
+                        surfaceSnapshots.push({ surfaceType: profile, resolvedThemeKey, tokens: tokenValues });
+                      }
+
+                      for (const expectedProfile of expectedProfiles) {
+                        if (!seenProfiles.has(expectedProfile)) {
+                          issues.push({
+                            rule: "missing-profile-surface",
+                            profile: expectedProfile,
+                            message: `Expected [data-xn-surface] for profile "${expectedProfile}" was not rendered`,
+                          });
+                        }
+                      }
+
+                      // 4. Live accessible controls, form labels & coarse touch-target checks.
+                      const hasValidRenderedIdRefs = (/** @type {Element} */ el, /** @type {string} */ attr) => {
+                        const tokens = (el.getAttribute(attr) ?? "").trim().split(/\s+/u).filter(Boolean);
+                        return tokens.length > 0 && tokens.every((id) => Boolean(document.getElementById(id)));
+                      };
+
+                      for (const btn of document.querySelectorAll("[data-xn-button]")) {
+                        const tag = btn.tagName.toLowerCase();
+                        if (tag !== "button" && !(tag === "a" && btn.hasAttribute("href"))) {
+                          issues.push({
+                            rule: "divergent-control",
+                            message: `Non-native <${tag} data-xn-button> in rendered DOM`,
+                          });
+                        }
+                        if (btn.getAttribute("data-xn-button") === "icon") {
+                          const ariaLabel = btn.getAttribute("aria-label")?.trim() ?? "";
+                          const hasName = Boolean(ariaLabel) || hasValidRenderedIdRefs(btn, "aria-labelledby");
+                          if (!hasName) {
+                            issues.push({
+                              rule: "inaccessible-control",
+                              message: "Rendered icon button lacks accessible name (aria-label / aria-labelledby)",
+                            });
+                          }
+                          if (!btn.getAttribute("data-xn-tooltip")?.trim()) {
+                            issues.push({
+                              rule: "inaccessible-control",
+                              message: "Rendered icon button lacks data-xn-tooltip",
+                            });
+                          }
+                        }
+                        if (isTouch) {
+                          const rect = btn.getBoundingClientRect();
+                          if (rect.width > 0 && rect.height > 0) {
+                            const beforeCs = getComputedStyle(btn, "::before");
+                            const hitW = Math.max(rect.width, Number.parseFloat(beforeCs.width) || 0);
+                            const hitH = Math.max(rect.height, Number.parseFloat(beforeCs.height) || 0);
+                            if (hitW < 43.5 || hitH < 43.5) {
+                              issues.push({
+                                rule: "inaccessible-control",
+                                message: `Touch target below 44px on coarse-pointer viewport (${Math.round(hitW)}x${Math.round(hitH)}px)`,
+                              });
+                            }
+                          }
+                        }
+                      }
+
+                      for (const ctrl of document.querySelectorAll("input, select, textarea")) {
+                        if (
+                          (ctrl instanceof HTMLInputElement && ctrl.type === "hidden") ||
+                          ctrl.getAttribute("tabindex") === "-1"
+                        ) {
+                          continue;
+                        }
+                        const ctrlStyle = getComputedStyle(ctrl);
+                        if (ctrlStyle.display === "none" || ctrlStyle.visibility === "hidden") continue;
+                        const rawLabels =
+                          "labels" in ctrl ? /** @type {NodeListOf<HTMLLabelElement> | null} */ (ctrl.labels) : null;
+                        const labels = rawLabels ? [...rawLabels] : [];
+                        const hasAssociatedLabel = labels.some(
+                          (lbl) => Boolean(lbl.textContent?.trim()) || Boolean(lbl.getAttribute("aria-label")?.trim()),
+                        );
+                        const hasName =
+                          hasAssociatedLabel ||
+                          Boolean(ctrl.getAttribute("aria-label")?.trim()) ||
+                          hasValidRenderedIdRefs(ctrl, "aria-labelledby");
+                        if (!hasName) {
+                          issues.push({
+                            rule: "inaccessible-control",
+                            message: `Rendered form control <${ctrl.tagName.toLowerCase()}> missing associated label`,
+                          });
+                        }
+                        if (
+                          ctrl.getAttribute("aria-invalid") === "true" &&
+                          !hasValidRenderedIdRefs(ctrl, "aria-describedby")
+                        ) {
+                          issues.push({
+                            rule: "inaccessible-control",
+                            message: `Rendered invalid form control <${ctrl.tagName.toLowerCase()}> missing valid aria-describedby reference`,
+                          });
+                        }
+                      }
+
+                      for (const dlg of document.querySelectorAll("dialog[data-xn-dialog]")) {
+                        if (!hasValidRenderedIdRefs(dlg, "aria-labelledby")) {
+                          issues.push({
+                            rule: "inaccessible-control",
+                            message: "Rendered dialog missing valid aria-labelledby target",
+                          });
+                        }
+                      }
+
+                      for (const nav of document.querySelectorAll("nav")) {
+                        const hasNavName =
+                          Boolean(nav.getAttribute("aria-label")?.trim()) ||
+                          hasValidRenderedIdRefs(nav, "aria-labelledby");
+                        if (!hasNavName) {
+                          issues.push({
+                            rule: "inaccessible-control",
+                            message: "Rendered <nav> landmark missing accessible name (aria-label / aria-labelledby)",
+                          });
+                        }
+                      }
+
+                      // 5. Mode-specific live runtime assertions.
+                      if (currentMode === "reduced-motion") {
+                        const rootCs = getComputedStyle(document.documentElement);
+                        const fastDur = rootCs.getPropertyValue("--xn-duration-fast").trim();
+                        if (!/^0(?:m?s)?$/u.test(fastDur)) {
+                          issues.push({
+                            rule: "reduced-motion-violation",
+                            message: `Expected --xn-duration-fast: 0ms/0s under prefers-reduced-motion, got "${fastDur}"`,
+                          });
+                        }
+                        for (const animEl of document.querySelectorAll(
+                          "[data-xn-spinner], [data-xn-warp-ring], [data-xn-skeleton]",
+                        )) {
+                          const acs = getComputedStyle(animEl);
+                          if (acs.animationName !== "none") {
+                            issues.push({
+                              rule: "reduced-motion-violation",
+                              message: `Element retained active animation "${acs.animationName}" under prefers-reduced-motion`,
+                            });
+                          }
+                        }
+                      }
+
+                      if (currentMode === "large-text") {
+                        const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+                        if (!Number.isFinite(rootFontSize) || rootFontSize < 30) {
+                          issues.push({
+                            rule: "large-text-violation",
+                            message: `Expected 200% root font-size (>=30px), got ${rootFontSize}px`,
+                          });
+                        }
+                        for (const input of document.querySelectorAll("input[data-xn-input]")) {
+                          if (input instanceof HTMLInputElement && input.clientHeight > 0) {
+                            const fontSize = Number.parseFloat(getComputedStyle(input).fontSize);
+                            if (fontSize < 30) {
+                              issues.push({
+                                rule: "large-text-violation",
+                                message: `Input font-size did not scale proportionally at 200% zoom (${fontSize}px)`,
+                              });
+                            }
+                          }
+                        }
+                      }
+
+                      if (currentMode === "rtl") {
+                        if (getComputedStyle(document.documentElement).direction !== "rtl") {
+                          issues.push({
+                            rule: "rtl-violation",
+                            message: "Document failed to resolve direction: rtl",
+                          });
+                        }
+                        for (const codeEl of document.querySelectorAll(
+                          "[data-xn-code-block], [data-xn-code-input], [data-xn-code-group]",
+                        )) {
+                          if (getComputedStyle(codeEl).direction !== "ltr") {
+                            issues.push({
+                              rule: "rtl-violation",
+                              message:
+                                "Verification/recovery code control failed to stay LTR-isolated inside RTL layout",
+                            });
+                          }
+                        }
+                      }
+
+                      return { issues, surfaceSnapshots };
+                    },
+                    {
+                      currentMode: mode,
+                      isTouch: viewport.hasTouch,
+                      expectedProfiles: target.profiles,
+                      colorSchemeNow: colorScheme,
+                      expectedViewportWidth: viewport.width,
+                    },
+                  );
+
+                  for (const issue of evalResult.issues) {
+                    recordModeFinding({
+                      rule: issue.rule,
                       severity: /** @type {const} */ ("error"),
                       target: target.id,
                       viewport: viewport.id,
                       mode,
-                      message: `WCAG AA contrast failure on ${surf.resolvedThemeKey}: ${fgTok} on --xn-color-surface = ${ratio.toFixed(2)}:1 (< 4.5:1)`,
+                      message: issue.message,
                     });
                   }
-                }
-              }
 
-              // Real keyboard Tab traversal & visible :focus-visible delta check for keyboard-focus mode.
-              // Captures unfocused styles first so a permanent decorative box-shadow never passes as focus.
-              if (mode === "keyboard-focus") {
-                await page.evaluate(() => {
-                  if (document.activeElement instanceof HTMLElement) {
-                    document.activeElement.blur();
-                  }
-                  const baselines = new Map();
-                  for (const el of document.querySelectorAll(
-                    "a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]",
-                  )) {
-                    const cs = getComputedStyle(el);
-                    baselines.set(el, {
-                      outlineStyle: cs.outlineStyle,
-                      outlineWidth: cs.outlineWidth,
-                      outlineColor: cs.outlineColor,
-                      boxShadow: cs.boxShadow,
-                    });
-                  }
-                  /** @type {any} */ (window).__xnUnfocusedStyles__ = baselines;
-                });
-
-                let focusedSteps = 0;
-                let visibleRingCount = 0;
-                let invisibleFocusCount = 0;
-
-                for (let step = 0; step < 6; step += 1) {
-                  await page.keyboard.press("Tab");
-                  const focusInfo = await page.evaluate(() => {
-                    const el = document.activeElement;
-                    if (!el || el === document.body || el === document.documentElement) {
-                      return { active: false, visibleIndicator: false, tag: "body" };
-                    }
-                    if (typeof el.getAnimations === "function") {
-                      for (const anim of el.getAnimations()) {
-                        anim.finish();
-                      }
-                    }
-                    const cs = getComputedStyle(el);
-                    const before = /** @type {any} */ (window).__xnUnfocusedStyles__?.get(el);
-                    const outlineWidth = Number.parseFloat(cs.outlineWidth) || 0;
-                    const hasVisibleOutline =
-                      cs.outlineStyle !== "none" &&
-                      outlineWidth > 0 &&
-                      cs.outlineColor !== "rgba(0, 0, 0, 0)" &&
-                      cs.outlineColor !== "transparent";
-                    const outlineChanged =
-                      hasVisibleOutline &&
-                      (!before ||
-                        cs.outlineStyle !== before.outlineStyle ||
-                        cs.outlineWidth !== before.outlineWidth ||
-                        cs.outlineColor !== before.outlineColor);
-                    const hasVisibleShadow = (/** @type {string} */ shadowVal) => {
-                      const trimmed = shadowVal.trim();
-                      if (!trimmed || trimmed === "none") return false;
-                      // Split shadow layers on top-level commas and require at least one non-transparent layer.
-                      const layers = [];
-                      let depth = 0;
-                      let start = 0;
-                      for (let i = 0; i < trimmed.length; i += 1) {
-                        const c = trimmed[i];
-                        if (c === "(") depth += 1;
-                        else if (c === ")") depth = Math.max(0, depth - 1);
-                        else if (c === "," && depth === 0) {
-                          layers.push(trimmed.slice(start, i).trim());
-                          start = i + 1;
+                  // Verify computed surface semantic tokens & WCAG AA contrast against authoritative package-spec.
+                  for (const surf of evalResult.surfaceSnapshots) {
+                    const expected =
+                      expectedTokenTables[/** @type {keyof typeof expectedTokenTables} */ (surf.resolvedThemeKey)];
+                    if (expected) {
+                      for (const tok of [
+                        "--xn-color-surface",
+                        "--xn-color-text",
+                        "--xn-color-accent",
+                        "--xn-color-link",
+                        "--xn-focus-color",
+                      ]) {
+                        const actualVal = normalizeCssValue(surf.tokens[tok] ?? "");
+                        const expVal = normalizeCssValue(expected[tok] ?? "");
+                        if (expVal && actualVal !== expVal) {
+                          recordModeFinding({
+                            rule: "token-drift",
+                            severity: /** @type {const} */ ("error"),
+                            target: target.id,
+                            viewport: viewport.id,
+                            mode,
+                            message: `Computed token drift on ${surf.resolvedThemeKey}: ${tok} expected "${expVal}", got "${actualVal}"`,
+                          });
                         }
                       }
-                      layers.push(trimmed.slice(start).trim());
-                      return layers.some((layer) => {
-                        if (!layer || layer === "none" || /\btransparent\b/iu.test(layer)) return false;
-                        const rgba = layer.match(
-                          /rgba?\(\s*[\d.]+\s*[,\s]\s*[\d.]+\s*[,\s]\s*[\d.]+(?:\s*[,/]\s*([\d.]+%?))?\s*\)/iu,
-                        );
-                        if (rgba && rgba[1] !== undefined) {
-                          const alpha = rgba[1].endsWith("%")
-                            ? Number.parseFloat(rgba[1]) / 100
-                            : Number.parseFloat(rgba[1]);
-                          if (!(alpha > 0)) return false;
-                        }
-                        return true;
+                    }
+                    const surfaceBg = surf.tokens["--xn-color-surface"];
+                    for (const fgTok of ["--xn-color-text", "--xn-color-text-secondary"]) {
+                      const ratio = contrastRatioCss(surf.tokens[fgTok] ?? "", surfaceBg ?? "");
+                      if (ratio !== null && ratio < 4.5) {
+                        recordModeFinding({
+                          rule: "inaccessible-control",
+                          severity: /** @type {const} */ ("error"),
+                          target: target.id,
+                          viewport: viewport.id,
+                          mode,
+                          message: `WCAG AA contrast failure on ${surf.resolvedThemeKey}: ${fgTok} on --xn-color-surface = ${ratio.toFixed(2)}:1 (< 4.5:1)`,
+                        });
+                      }
+                    }
+                  }
+
+                  const runKeyboardFocusPass =
+                    mode === "keyboard-focus" || (combineKeyboardIntoLight && mode === "light");
+
+                  if (combineKeyboardIntoLight && mode === "light") {
+                    for (const profile of target.profiles) {
+                      viewportMatrixResults.push({
+                        targetId: target.id,
+                        profile,
+                        viewport: viewport.id,
+                        mode: "light",
+                        ok: modeFindings.length === 0,
+                        findings: [...modeFindings],
                       });
-                    };
-                    const shadowChanged = Boolean(
-                      before && hasVisibleShadow(cs.boxShadow) && cs.boxShadow !== before.boxShadow,
-                    );
-                    return {
-                      active: true,
-                      visibleIndicator: outlineChanged || shadowChanged,
-                      tag: el.tagName.toLowerCase(),
-                    };
-                  });
-                  if (focusInfo.active) {
-                    focusedSteps += 1;
-                    if (focusInfo.visibleIndicator) {
-                      visibleRingCount += 1;
-                    } else {
-                      invisibleFocusCount += 1;
+                    }
+                    activePhase = "keyboard-focus";
+                  }
+
+                  // Real keyboard Tab traversal & visible :focus-visible delta check for keyboard-focus mode.
+                  // Captures unfocused styles first so a permanent decorative box-shadow never passes as focus.
+                  if (runKeyboardFocusPass) {
+                    await page.evaluate(() => {
+                      if (document.activeElement instanceof HTMLElement) {
+                        document.activeElement.blur();
+                      }
+                      const baselines = new Map();
+                      for (const el of document.querySelectorAll(
+                        "a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]",
+                      )) {
+                        const cs = getComputedStyle(el);
+                        baselines.set(el, {
+                          outlineStyle: cs.outlineStyle,
+                          outlineWidth: cs.outlineWidth,
+                          outlineColor: cs.outlineColor,
+                          boxShadow: cs.boxShadow,
+                        });
+                      }
+                      /** @type {any} */ (window).__xnUnfocusedStyles__ = baselines;
+                    });
+
+                    let focusedSteps = 0;
+                    let visibleRingCount = 0;
+                    let invisibleFocusCount = 0;
+
+                    for (let step = 0; step < 6; step += 1) {
+                      await page.keyboard.press("Tab");
+                      const focusInfo = await page.evaluate(() => {
+                        const el = document.activeElement;
+                        if (!el || el === document.body || el === document.documentElement) {
+                          return { active: false, visibleIndicator: false, tag: "body" };
+                        }
+                        if (typeof el.getAnimations === "function") {
+                          for (const anim of el.getAnimations()) {
+                            anim.finish();
+                          }
+                        }
+                        const cs = getComputedStyle(el);
+                        const before = /** @type {any} */ (window).__xnUnfocusedStyles__?.get(el);
+                        const outlineWidth = Number.parseFloat(cs.outlineWidth) || 0;
+                        const hasVisibleOutline =
+                          cs.outlineStyle !== "none" &&
+                          outlineWidth > 0 &&
+                          cs.outlineColor !== "rgba(0, 0, 0, 0)" &&
+                          cs.outlineColor !== "transparent";
+                        const outlineChanged =
+                          hasVisibleOutline &&
+                          (!before ||
+                            cs.outlineStyle !== before.outlineStyle ||
+                            cs.outlineWidth !== before.outlineWidth ||
+                            cs.outlineColor !== before.outlineColor);
+                        const hasVisibleShadow = (/** @type {string} */ shadowVal) => {
+                          const trimmed = shadowVal.trim();
+                          if (!trimmed || trimmed === "none") return false;
+                          // Split shadow layers on top-level commas and require at least one non-transparent layer.
+                          const layers = [];
+                          let depth = 0;
+                          let start = 0;
+                          for (let i = 0; i < trimmed.length; i += 1) {
+                            const c = trimmed[i];
+                            if (c === "(") depth += 1;
+                            else if (c === ")") depth = Math.max(0, depth - 1);
+                            else if (c === "," && depth === 0) {
+                              layers.push(trimmed.slice(start, i).trim());
+                              start = i + 1;
+                            }
+                          }
+                          layers.push(trimmed.slice(start).trim());
+                          return layers.some((layer) => {
+                            if (!layer || layer === "none" || /\btransparent\b/iu.test(layer)) return false;
+                            const rgba = layer.match(
+                              /rgba?\(\s*[\d.]+\s*[,\s]\s*[\d.]+\s*[,\s]\s*[\d.]+(?:\s*[,/]\s*([\d.]+%?))?\s*\)/iu,
+                            );
+                            if (rgba && rgba[1] !== undefined) {
+                              const alpha = rgba[1].endsWith("%")
+                                ? Number.parseFloat(rgba[1]) / 100
+                                : Number.parseFloat(rgba[1]);
+                              if (!(alpha > 0)) return false;
+                            }
+                            return true;
+                          });
+                        };
+                        const shadowChanged = Boolean(
+                          before && hasVisibleShadow(cs.boxShadow) && cs.boxShadow !== before.boxShadow,
+                        );
+                        return {
+                          active: true,
+                          visibleIndicator: outlineChanged || shadowChanged,
+                          tag: el.tagName.toLowerCase(),
+                        };
+                      });
+                      if (focusInfo.active) {
+                        focusedSteps += 1;
+                        if (focusInfo.visibleIndicator) {
+                          visibleRingCount += 1;
+                        } else {
+                          invisibleFocusCount += 1;
+                        }
+                      }
+                    }
+
+                    if (focusedSteps === 0) {
+                      recordModeFinding({
+                        rule: "inaccessible-control",
+                        severity: /** @type {const} */ ("error"),
+                        target: target.id,
+                        viewport: viewport.id,
+                        mode: "keyboard-focus",
+                        message: "Keyboard Tab traversal reached zero focusable controls",
+                      });
+                    } else if (invisibleFocusCount > 0 || visibleRingCount === 0) {
+                      recordModeFinding({
+                        rule: "inaccessible-control",
+                        severity: /** @type {const} */ ("error"),
+                        target: target.id,
+                        viewport: viewport.id,
+                        mode: "keyboard-focus",
+                        message: `Keyboard focus indicator missing on ${invisibleFocusCount}/${focusedSteps} focused controls`,
+                      });
                     }
                   }
-                }
 
-                if (focusedSteps === 0) {
-                  recordModeFinding({
-                    rule: "inaccessible-control",
-                    severity: /** @type {const} */ ("error"),
-                    target: target.id,
-                    viewport: viewport.id,
-                    mode,
-                    message: "Keyboard Tab traversal reached zero focusable controls",
-                  });
-                } else if (invisibleFocusCount > 0 || visibleRingCount === 0) {
-                  recordModeFinding({
-                    rule: "inaccessible-control",
-                    severity: /** @type {const} */ ("error"),
-                    target: target.id,
-                    viewport: viewport.id,
-                    mode,
-                    message: `Keyboard focus indicator missing on ${invisibleFocusCount}/${focusedSteps} focused controls`,
-                  });
+                  // Bounded settle turn after keyboard interactions so triggered failures attribute cleanly.
+                  if (runKeyboardFocusPass) {
+                    await page.evaluate(
+                      () =>
+                        new Promise((resolveRaf) => {
+                          requestAnimationFrame(() => resolveRaf(undefined));
+                        }),
+                    );
+                  }
+
+                  if (combineKeyboardIntoLight && mode === "light") {
+                    const combinedKbFindings = [...modeFindings, ...keyboardFocusFindings];
+                    for (const profile of target.profiles) {
+                      viewportMatrixResults.push({
+                        targetId: target.id,
+                        profile,
+                        viewport: viewport.id,
+                        mode: "keyboard-focus",
+                        ok: combinedKbFindings.length === 0,
+                        findings: combinedKbFindings,
+                      });
+                    }
+                  } else {
+                    for (const profile of target.profiles) {
+                      viewportMatrixResults.push({
+                        targetId: target.id,
+                        profile,
+                        viewport: viewport.id,
+                        mode,
+                        ok: modeFindings.length === 0,
+                        findings: [...modeFindings],
+                      });
+                    }
+                  }
+                } finally {
+                  await context.close().catch(() => {});
                 }
               }
 
-              // Bounded settle turn so any mode-triggered microtask/network failure is attributed to this cell.
-              await page.evaluate(
-                () =>
-                  new Promise((resolveRaf) => {
-                    requestAnimationFrame(() => resolveRaf(undefined));
-                  }),
-              );
-
-              for (const profile of target.profiles) {
-                viewportMatrixResults.push({
-                  targetId: target.id,
-                  profile,
-                  viewport: viewport.id,
-                  mode,
-                  ok: modeFindings.length === 0,
-                  findings: [...modeFindings],
-                });
-              }
-            } finally {
-              await context.close().catch(() => {});
-            }
-          }
-
-          return { viewportFindings, viewportMatrixResults };
-        });
+              return { viewportFindings, viewportMatrixResults };
+            });
 
         for (const settled of settledViewports) {
           if (settled.status === "rejected") {
@@ -1211,27 +1270,32 @@ export async function runBrowserAudit(config, options = {}) {
           });
 
           try {
-            await snapContext.addInitScript(
-              buildModeInitScript({ isoString: config.visual.syntheticClockIso, mode: snap.mode, freezeMotion: false }),
-            );
             /** @type {BrowserAuditFinding[]} */
             const snapFindings = [];
             /** @type {Set<string>} */
             const snapBlockedUrls = new Set();
 
-            await attachOfflineContextGuard(snapContext, server.port, (reqUrl) => {
-              snapBlockedUrls.add(reqUrl);
-              snapFindings.push({
-                rule: "unexpected-third-party-request",
-                severity: "error",
-                target: target.id,
-                viewport: snapViewport.id,
-                mode: snap.mode,
-                message: `Blocked unexpected third-party runtime request during snapshot "${snap.id}": ${reqUrl}`,
-              });
-            });
-
-            const snapPage = await snapContext.newPage();
+            const [, , snapPage] = await Promise.all([
+              snapContext.addInitScript(
+                buildModeInitScript({
+                  isoString: config.visual.syntheticClockIso,
+                  mode: snap.mode,
+                  freezeMotion: false,
+                }),
+              ),
+              attachOfflineContextGuard(snapContext, server.port, (reqUrl) => {
+                snapBlockedUrls.add(reqUrl);
+                snapFindings.push({
+                  rule: "unexpected-third-party-request",
+                  severity: "error",
+                  target: target.id,
+                  viewport: snapViewport.id,
+                  mode: snap.mode,
+                  message: `Blocked unexpected third-party runtime request during snapshot "${snap.id}": ${reqUrl}`,
+                });
+              }),
+              snapContext.newPage(),
+            ]);
             snapPage.on("response", (/** @type {any} */ res) => {
               if (res.status() >= 400) {
                 snapFindings.push({

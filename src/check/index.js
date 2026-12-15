@@ -55,6 +55,7 @@ export {
  *   cwd?: string;
  *   playwright?: any;
  *   skipBrowser?: boolean;
+ *   skipMatrix?: boolean;
  * }} [options]
  */
 export async function runDesignChecks(rawConfig, options = {}) {

@@ -191,7 +191,7 @@ export declare function launchPinnedBrowser(options?: {
 }): Promise<SharedBrowserHandle>;
 export declare function runBrowserAudit(
   config: Record<string, unknown>,
-  options?: { sharedBrowser?: SharedBrowserHandle; cwd?: string; playwright?: unknown },
+  options?: { sharedBrowser?: SharedBrowserHandle; cwd?: string; playwright?: unknown; skipMatrix?: boolean },
 ): Promise<NonNullable<DesignCheckReport["browserAudit"]>>;
 export declare function writeReviewArtifacts(
   report: Omit<DesignCheckReport, "artifacts">,
@@ -200,5 +200,11 @@ export declare function writeReviewArtifacts(
 ): NonNullable<DesignCheckReport["artifacts"]>;
 export declare function runDesignChecks(
   rawConfig: DesignCheckConfigInput,
-  options?: { sharedBrowser?: SharedBrowserHandle; cwd?: string; playwright?: unknown; skipBrowser?: boolean },
+  options?: {
+    sharedBrowser?: SharedBrowserHandle;
+    cwd?: string;
+    playwright?: unknown;
+    skipBrowser?: boolean;
+    skipMatrix?: boolean;
+  },
 ): Promise<DesignCheckReport>;

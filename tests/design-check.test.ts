@@ -95,7 +95,7 @@ interface DesignCheckModule {
   launchPinnedBrowser: (options?: { cwd?: string }) => Promise<SharedBrowserHandle>;
   runDesignChecks: (
     config: object,
-    options?: { sharedBrowser?: SharedBrowserHandle; cwd?: string },
+    options?: { sharedBrowser?: SharedBrowserHandle; cwd?: string; skipMatrix?: boolean },
   ) => Promise<DesignCheckReport>;
   diffPng: (
     expected: Buffer,
@@ -641,21 +641,16 @@ describe("@xenonbrowser/design reusable visual, accessibility, and asset drift c
       new Set(["light", "dark", "reduced-motion", "large-text", "rtl", "keyboard-focus"]),
     );
 
-    // Repeated-run stability: running the exact snapshot set again must produce 0 changed pixels.
+    // Repeated-run stability: capturing the exact snapshot set again must produce 0 changed pixels.
     const run2 = await mod.runDesignChecks(
       {
         ...config,
-        targets: (config.targets ?? []).map((t) => ({
-          ...t,
-          viewports: [...new Set((t.snapshots ?? []).map((s) => s.viewport))],
-          modes: [...new Set((t.snapshots ?? []).map((s) => s.mode))],
-        })),
         visual: {
           ...config.visual,
           artifactDir: join(temp.path, "artifacts-run2"),
         },
       },
-      { sharedBrowser, cwd: REPO_ROOT },
+      { sharedBrowser, cwd: REPO_ROOT, skipMatrix: true },
     );
     expect(run2.ok).toBe(true);
     expect(run2.browserAudit?.visualResults.length).toBe(run1.browserAudit?.visualResults.length);
