@@ -1,5 +1,5 @@
 import { writeReviewArtifacts } from "./artifacts.js";
-import { launchPinnedBrowser, runBrowserAudit } from "./browser-audit.js";
+import { commitBaselineUpdates, launchPinnedBrowser, runBrowserAudit } from "./browser-audit.js";
 import {
   CHECK_MODES,
   DEFAULT_PACKAGE_ROOT,
@@ -60,9 +60,26 @@ export async function runDesignChecks(rawConfig, options = {}) {
   const config = validateDesignCheckConfig(rawConfig);
   const sourceAudit = runSourceAudit(config);
   const shouldRunBrowser = !options.skipBrowser && config.targets.length > 0;
-  const browserAudit = shouldRunBrowser ? await runBrowserAudit(config, options) : undefined;
+  const browserAudit = shouldRunBrowser
+    ? await runBrowserAudit(config, { ...options, deferBaselineCommit: true })
+    : undefined;
 
   const ok = sourceAudit.ok && (browserAudit ? browserAudit.ok : true);
+  if (
+    ok &&
+    browserAudit &&
+    config.visual.baselineDir &&
+    config.visual.updateBaselines &&
+    browserAudit.stagedBaselines.length > 0
+  ) {
+    commitBaselineUpdates(config, browserAudit.browser, browserAudit.stagedBaselines);
+    for (const vr of browserAudit.visualResults) {
+      if (vr.status === "captured" && vr.baselinePath) {
+        vr.status = "updated";
+      }
+    }
+  }
+
   const report = {
     ok,
     contractVersion: DESIGN_CHECK_CONTRACT_VERSION,

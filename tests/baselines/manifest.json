@@ -105,84 +105,84 @@
       "snapshots": {
         "react-controls-desktop-light": {
           "file": "png/linux/react-controls-desktop-light.png",
-          "sha256": "7b5771d0f4c99602ce1c61d2c173f5c98c02c9ee41d0e3bc3dced8e39cb9772b",
+          "sha256": "daaa37d525189fed823e7aafbde7bc7aeae16e0e5c5feee13918f37f7daa1c6f",
           "targetId": "react-vite-controls",
           "viewport": "desktop",
           "mode": "light"
         },
         "react-controls-duo-unfolded-portrait": {
           "file": "png/linux/react-controls-duo-unfolded-portrait.png",
-          "sha256": "e5a54c453026d794b70da124bc1bac6b123f2a3aded2feae7da551e6e73dbafb",
+          "sha256": "aab38f7f97d155e2fffbee97c4f80a240c108443280f50af97d3b4ac35d9c864",
           "targetId": "react-vite-controls",
           "viewport": "duo-unfolded-portrait",
           "mode": "rtl"
         },
         "react-controls-phone-compact": {
           "file": "png/linux/react-controls-phone-compact.png",
-          "sha256": "186d8ad8ba10b17ddddf4d161e8780051f7a8e3679809fd94754af2d17ced620",
+          "sha256": "370633455c9832c956f32c7cd19d7eca54f38803215d067e26546a924e8aa925",
           "targetId": "react-vite-controls",
           "viewport": "phone-compact-portrait",
           "mode": "large-text"
         },
         "static-controls-desktop-light": {
           "file": "png/linux/static-controls-desktop-light.png",
-          "sha256": "9272151d616b62f8b937e03c1b9cea4cbc862ba8ac1263c7b649f135c909082e",
+          "sha256": "94855ed7516ed247772f72c5e3f81d642d4878f009a7a95a829952f3e7bec252",
           "targetId": "static-controls",
           "viewport": "desktop",
           "mode": "light"
         },
         "static-controls-desktop-rtl": {
           "file": "png/linux/static-controls-desktop-rtl.png",
-          "sha256": "16b968bca6f932a550c55306c0d1e52614d9d2bfcb7747842c81f02f44f1bd36",
+          "sha256": "16b1fd04153a58744016cf6313e92a601051f577e36649e1ef2bc19f0f7814f7",
           "targetId": "static-controls",
           "viewport": "desktop",
           "mode": "rtl"
         },
         "static-controls-duo-cover-landscape": {
           "file": "png/linux/static-controls-duo-cover-landscape.png",
-          "sha256": "16d40106c2dc8bdbc00c10b5cb6a9af5c6be979b6a079ed7d4c5fd4de15c5858",
+          "sha256": "121ac12c8eec7e74a87b76ef3a512a0094e31c63a606464f30bbe7d37691f56a",
           "targetId": "static-controls",
           "viewport": "duo-cover-landscape",
           "mode": "light"
         },
         "static-controls-duo-unfolded-portrait": {
           "file": "png/linux/static-controls-duo-unfolded-portrait.png",
-          "sha256": "66851b951d593e81ebe757752b115ea9df740e33d57ad56f4c66db246ba80ae4",
+          "sha256": "22d2565932e1cd88d0e894129a5f88c650bf5b51a07aa44ff953ccc1883b1b80",
           "targetId": "static-controls",
           "viewport": "duo-unfolded-portrait",
           "mode": "dark"
         },
         "static-controls-phone-landscape": {
           "file": "png/linux/static-controls-phone-landscape.png",
-          "sha256": "880c3acba1d2dcd9ed2c47f165cf99be8ced5ccddea4e7ab7159a4b326c4d0f3",
+          "sha256": "1c7189c7534b89045dfc2055b5ba2496c1f03ce3bfa090e7010e7ed28605362e",
           "targetId": "static-controls",
           "viewport": "phone-landscape",
           "mode": "dark"
         },
         "static-marketing-desktop-dark": {
           "file": "png/linux/static-marketing-desktop-dark.png",
-          "sha256": "36283a85bcbd7787535f4370013ea5a1eecb633444eaece1b4f7d76777f797d9",
+          "sha256": "cddfb01b4083dbfc88009438844c4d9b910a3c8c80bec7a6f32487469d158fff",
           "targetId": "static-marketing",
           "viewport": "desktop",
           "mode": "dark"
         },
         "static-marketing-duo-cover-portrait": {
           "file": "png/linux/static-marketing-duo-cover-portrait.png",
-          "sha256": "5a16b28a831c9444cb68f864d7647f5bbf0af8d6648b9f2950a752b899ab06a2",
+          "sha256": "78e503005328b2ca54ae00f195700c219c6a6437b1d220460439a5ac0b2fd541",
           "targetId": "static-marketing",
           "viewport": "duo-cover-portrait",
           "mode": "dark"
         },
         "static-marketing-duo-unfolded-landscape": {
           "file": "png/linux/static-marketing-duo-unfolded-landscape.png",
-          "sha256": "f260add616c13bb40cb68a74465035bf857e232e134fa079a208a73d1f492896",
+          "sha256": "a94de2d0e6b3053469e285f0bc5bbb4b2d4533a6f18adacc13361587e0ba3e46",
           "targetId": "static-marketing",
           "viewport": "duo-unfolded-landscape",
           "mode": "dark"
         },
         "static-marketing-phone-portrait": {
           "file": "png/linux/static-marketing-phone-portrait.png",
-          "sha256": "2464fcb9d365cf28992041d027fb7959f610760200d9c128a9454f1b71908075",
+          "sha256": "bd51737b05631a73003e5be930a4f37b0e2e175a6f5c1f16be1cec132df0220d",
           "targetId": "static-marketing",
           "viewport": "phone-portrait",
           "mode": "dark"

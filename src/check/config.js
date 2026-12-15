@@ -213,6 +213,15 @@ export function resolveViewport(viewportRef) {
 }
 
 /**
+ * Check whether the current process is executing in a CI environment.
+ *
+ * @returns {boolean}
+ */
+export function isCiEnvironment() {
+  return process.env.CI === "true" || process.env.CI === "1";
+}
+
+/**
  * Validate and normalize a consumer or package design-check configuration.
  *
  * @param {Record<string, any>} rawConfig
@@ -232,6 +241,7 @@ export function validateDesignCheckConfig(rawConfig) {
   /** @type {NormalizedTarget[]} */
   const targets = [];
   const seenTargetIds = new Set();
+  const seenSnapshotIds = new Set();
 
   for (const rawTarget of rawTargets) {
     if (!rawTarget || typeof rawTarget !== "object") {
@@ -268,6 +278,13 @@ export function validateDesignCheckConfig(rawConfig) {
     const rawViewports =
       Array.isArray(rawTarget.viewports) && rawTarget.viewports.length > 0 ? rawTarget.viewports : [...VIEWPORT_MATRIX];
     const viewports = rawViewports.map(resolveViewport);
+    const targetViewportIds = new Set();
+    for (const vp of viewports) {
+      if (targetViewportIds.has(vp.id)) {
+        throw new Error(`Target "${rawTarget.id}" declares duplicate viewport id "${vp.id}"`);
+      }
+      targetViewportIds.add(vp.id);
+    }
 
     const rawModes = Array.isArray(rawTarget.modes) && rawTarget.modes.length > 0 ? rawTarget.modes : [...CHECK_MODES];
     /** @type {CheckMode[]} */
@@ -286,12 +303,21 @@ export function validateDesignCheckConfig(rawConfig) {
       if (!snap || typeof snap.id !== "string" || snap.id.trim().length === 0) {
         throw new Error(`Target "${rawTarget.id}" has snapshot missing id`);
       }
-      resolveViewport(snap.viewport);
+      const snapId = snap.id.trim();
+      if (seenSnapshotIds.has(snapId)) {
+        throw new Error(`Duplicate snapshot id "${snapId}" across configured targets`);
+      }
+      seenSnapshotIds.add(snapId);
+      if (typeof snap.viewport !== "string" || !targetViewportIds.has(snap.viewport)) {
+        throw new Error(
+          `Snapshot "${snapId}" references viewport "${String(snap.viewport)}" which is not configured on target "${rawTarget.id}"`,
+        );
+      }
       if (!MODE_SET.has(snap.mode)) {
-        throw new Error(`Snapshot "${snap.id}" has unknown mode "${String(snap.mode)}"`);
+        throw new Error(`Snapshot "${snapId}" has unknown mode "${String(snap.mode)}"`);
       }
       snapshots.push({
-        id: snap.id,
+        id: snapId,
         viewport: snap.viewport,
         mode: snap.mode,
         selector: typeof snap.selector === "string" ? snap.selector : undefined,
@@ -360,9 +386,15 @@ export function validateDesignCheckConfig(rawConfig) {
   }
 
   const updateBaselines = Boolean(rawVisual.updateBaselines);
-  if (updateBaselines && (process.env.CI === "true" || process.env.CI === "1")) {
+  const approvalReason = typeof rawVisual.approvalReason === "string" ? rawVisual.approvalReason.trim() : null;
+  if (updateBaselines && isCiEnvironment()) {
     throw new Error(
       "visual.updateBaselines is forbidden when CI is set; baseline changes must be reviewed and committed explicitly",
+    );
+  }
+  if (updateBaselines && (!approvalReason || approvalReason.length < 5)) {
+    throw new Error(
+      "visual.updateBaselines requires a documented visual.approvalReason (at least 5 characters) explaining the change",
     );
   }
 
@@ -384,7 +416,7 @@ export function validateDesignCheckConfig(rawConfig) {
       baselineDir: typeof rawVisual.baselineDir === "string" ? resolve(rawVisual.baselineDir) : null,
       artifactDir: typeof rawVisual.artifactDir === "string" ? resolve(rawVisual.artifactDir) : null,
       updateBaselines,
-      approvalReason: typeof rawVisual.approvalReason === "string" ? rawVisual.approvalReason.trim() : null,
+      approvalReason,
       maxPixelDiffRatio,
       maxChannelDelta,
       syntheticClockIso:

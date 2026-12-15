@@ -167,19 +167,29 @@ function auditReleaseCatalog(releaseMetadata, expectedPackageName, tagPrefix) {
         message: `Release tag "${rel.tag}" does not match expected "${expectedTag}" for version "${rel.version}"`,
       });
     }
-    if (commitByTag.has(rel.tag) && commitByTag.get(rel.tag) !== rel.commit) {
+    if (commitByTag.has(rel.tag)) {
+      const prevCommit = commitByTag.get(rel.tag);
       issues.push({
-        code: "conflicting-release-mapping",
-        message: `Conflicting release entries for tag "${rel.tag}": ${commitByTag.get(rel.tag)} vs ${rel.commit}`,
+        code: prevCommit !== rel.commit ? "conflicting-release-mapping" : "duplicate-release-mapping",
+        message:
+          prevCommit !== rel.commit
+            ? `Conflicting release entries for tag "${rel.tag}": ${prevCommit} vs ${rel.commit}`
+            : `Duplicate release entries for tag "${rel.tag}" (${rel.commit})`,
       });
     }
     commitByTag.set(rel.tag, rel.commit);
 
-    if (commitByVersion.has(rel.version) && commitByVersion.get(rel.version) !== rel.commit) {
-      issues.push({
-        code: "conflicting-release-mapping",
-        message: `Conflicting release entries for version "${rel.version}": ${commitByVersion.get(rel.version)} vs ${rel.commit}`,
-      });
+    if (commitByVersion.has(rel.version)) {
+      const prevCommit = commitByVersion.get(rel.version);
+      if (prevCommit !== rel.commit || !issues.some((i) => i.code === "duplicate-release-mapping")) {
+        issues.push({
+          code: prevCommit !== rel.commit ? "conflicting-release-mapping" : "duplicate-release-mapping",
+          message:
+            prevCommit !== rel.commit
+              ? `Conflicting release entries for version "${rel.version}": ${prevCommit} vs ${rel.commit}`
+              : `Duplicate release entries for version "${rel.version}" (${rel.commit})`,
+        });
+      }
     }
     commitByVersion.set(rel.version, rel.commit);
 
@@ -231,10 +241,10 @@ function auditReleaseCatalog(releaseMetadata, expectedPackageName, tagPrefix) {
  *
  * @param {string | Record<string, any>} lockfile
  * @param {string} packageName
- * @returns {Array<{ specifier?: string; version?: string; tarball?: string; integrity?: string }>}
+ * @returns {Array<{ source: "importer" | "package"; specifier?: string; version?: string; tarball?: string; integrity?: string }>}
  */
 function extractLockfileDesignEntries(lockfile, packageName) {
-  /** @type {Array<{ specifier?: string; version?: string; tarball?: string; integrity?: string }>} */
+  /** @type {Array<{ source: "importer" | "package"; specifier?: string; version?: string; tarball?: string; integrity?: string }>} */
   const entries = [];
 
   if (typeof lockfile === "object" && lockfile !== null) {
@@ -244,7 +254,7 @@ function extractLockfileDesignEntries(lockfile, packageName) {
       for (const group of ["dependencies", "devDependencies", "optionalDependencies"]) {
         const dep = imp[group]?.[packageName];
         if (dep && typeof dep === "object") {
-          entries.push({ specifier: dep.specifier, version: dep.version });
+          entries.push({ source: "importer", specifier: dep.specifier, version: dep.version });
         }
       }
     }
@@ -253,6 +263,7 @@ function extractLockfileDesignEntries(lockfile, packageName) {
       if (key.startsWith(`${packageName}@`) && pkgEntry && typeof pkgEntry === "object") {
         const res = pkgEntry.resolution ?? {};
         entries.push({
+          source: "package",
           version: key.slice(packageName.length + 1),
           tarball: res.tarball,
           integrity: res.integrity,
@@ -275,8 +286,8 @@ function extractLockfileDesignEntries(lockfile, packageName) {
     const line = lines[i];
     if (depHeaderRe.test(line)) {
       const indent = line.search(/\S/u);
-      /** @type {{ specifier?: string; version?: string }} */
-      const entry = {};
+      /** @type {{ source: "importer"; specifier?: string; version?: string }} */
+      const entry = { source: "importer" };
       for (let j = i + 1; j < lines.length; j += 1) {
         const next = lines[j];
         if (!next.trim()) continue;
@@ -297,8 +308,8 @@ function extractLockfileDesignEntries(lockfile, packageName) {
     if (pkgMatch) {
       const indent = line.search(/\S/u);
       const pkgVersionKey = pkgMatch[1] ?? pkgMatch[2] ?? pkgMatch[3];
-      /** @type {{ version: string; tarball?: string; integrity?: string }} */
-      const entry = { version: pkgVersionKey };
+      /** @type {{ source: "package"; version: string; tarball?: string; integrity?: string }} */
+      const entry = { source: "package", version: pkgVersionKey };
       for (let j = i + 1; j < lines.length; j += 1) {
         const next = lines[j];
         if (!next.trim()) continue;
@@ -327,10 +338,51 @@ function extractLockfileDesignEntries(lockfile, packageName) {
  *   packageIdentity?: { name?: string; repository?: string; tagPrefix?: string };
  * }} input
  */
+/**
+ * Verify optional claimed packageIdentity fields against the trusted @xenonbrowser/design root.
+ *
+ * @param {{ name?: string; repository?: string; tagPrefix?: string } | undefined} claimed
+ * @returns {ProposalIssue[]}
+ */
+function validatePackageIdentityClaim(claimed) {
+  /** @type {ProposalIssue[]} */
+  const issues = [];
+  if (claimed?.name && claimed.name !== PACKAGE_NAME) {
+    issues.push({
+      code: "package-identity-mismatch",
+      message: `Claimed packageIdentity.name "${claimed.name}" does not match trusted "${PACKAGE_NAME}"`,
+    });
+  }
+  if (claimed?.repository && claimed.repository !== PACKAGE_REPOSITORY) {
+    issues.push({
+      code: "package-identity-mismatch",
+      message: `Claimed packageIdentity.repository "${claimed.repository}" does not match trusted "${PACKAGE_REPOSITORY}"`,
+    });
+  }
+  if (claimed?.tagPrefix && claimed.tagPrefix !== "v") {
+    issues.push({
+      code: "package-identity-mismatch",
+      message: `Claimed packageIdentity.tagPrefix "${claimed.tagPrefix}" does not match trusted "v"`,
+    });
+  }
+  return issues;
+}
+
 export function selectNextDesignRelease(input) {
-  const expectedName = input.packageIdentity?.name ?? PACKAGE_NAME;
-  const tagPrefix = input.packageIdentity?.tagPrefix ?? "v";
+  const expectedName = PACKAGE_NAME;
+  const tagPrefix = "v";
   const allowPrerelease = Boolean(input.allowPrerelease);
+
+  const identityIssues = validatePackageIdentityClaim(input.packageIdentity);
+  if (identityIssues.length > 0) {
+    return {
+      ok: false,
+      action: /** @type {const} */ ("reject"),
+      reason: "Package identity disagrees with trusted @xenonbrowser/design foundation",
+      selected: null,
+      issues: identityIssues,
+    };
+  }
 
   const catalogIssues = auditReleaseCatalog(input.releaseMetadata, expectedName, tagPrefix);
   if (catalogIssues.length > 0) {
@@ -441,14 +493,14 @@ export function selectNextDesignRelease(input) {
  * }} input
  */
 export function validateUpdateProposal(input) {
-  const expectedName = input.packageIdentity?.name ?? PACKAGE_NAME;
-  const expectedRepo = input.packageIdentity?.repository ?? PACKAGE_REPOSITORY;
-  const tagPrefix = input.packageIdentity?.tagPrefix ?? "v";
+  const expectedName = PACKAGE_NAME;
+  const expectedRepo = PACKAGE_REPOSITORY;
+  const tagPrefix = "v";
   const proposed = input.proposed;
   const mode = input.mode ?? (proposed.version || proposed.tag ? "release" : "commit-pin");
 
   /** @type {ProposalIssue[]} */
-  const issues = [];
+  const issues = validatePackageIdentityClaim(input.packageIdentity);
 
   // 1. Validate immutable 40-char commit SHA.
   if (!SHA40_PATTERN.test(proposed.commit ?? "")) {
@@ -519,7 +571,14 @@ export function validateUpdateProposal(input) {
         code: "release-not-found",
         message: `Proposed release ${String(resolvedTag ?? resolvedVersion)} not found in offline release metadata`,
       });
-    } else if (matches.length === 1) {
+    } else if (matches.length > 1) {
+      if (!issues.some((i) => i.code === "conflicting-release-mapping" || i.code === "duplicate-release-mapping")) {
+        issues.push({
+          code: "duplicate-release-mapping",
+          message: `Multiple release entries matched ${String(resolvedTag ?? resolvedVersion)}`,
+        });
+      }
+    } else {
       matchedRelease = matches[0];
       if (matchedRelease.draft) {
         issues.push({
@@ -565,6 +624,18 @@ export function validateUpdateProposal(input) {
       issues.push({
         code: "commit-pin-requires-github-sha",
         message: `Pre-release commit-pin mode requires specifier "github:${expectedRepo}#<40-char-sha>"`,
+      });
+    }
+    const hasPublicRelease = (input.releaseMetadata?.releases ?? []).some((r) => {
+      if (r.draft || r.prerelease) return false;
+      const sv = parseStrictSemver(r.version);
+      return Boolean(sv && sv.prerelease === null);
+    });
+    if (hasPublicRelease || Boolean(input.current?.version)) {
+      issues.push({
+        code: "commit-pin-after-public-release",
+        message:
+          "Pre-release commit-pin mode is only allowed before the first public release; use release mode once public releases exist",
       });
     }
   }
@@ -617,18 +688,36 @@ export function validateUpdateProposal(input) {
         });
       }
       const expectedIntegrity = proposed.integrity ?? matchedRelease?.integrity;
-      const matchesProposed = lockEntries.some((e) => {
-        if (parsedSpec.kind === "github-commit") {
-          const refText = `${e.specifier ?? ""} ${e.version ?? ""} ${e.tarball ?? ""}`;
-          return refText.includes(proposed.commit) && refText.includes(expectedRepo);
-        }
-        if (parsedSpec.kind === "npm-exact" && resolvedVersion) {
-          const versionOk = e.version === resolvedVersion;
-          const integrityOk = !expectedIntegrity || !e.integrity || e.integrity === expectedIntegrity;
-          return versionOk && integrityOk;
-        }
-        return false;
-      });
+      const resolvedEntries = lockEntries.filter((e) => Boolean(e.version || e.tarball));
+      const packageEntries = lockEntries.filter((e) => e.source === "package");
+      const matchesProposed =
+        resolvedEntries.length > 0 &&
+        resolvedEntries.every((e) => {
+          if (parsedSpec.kind === "github-commit") {
+            const resolvedText = `${e.version ?? ""} ${e.tarball ?? ""}`;
+            return resolvedText.includes(proposed.commit) && resolvedText.includes(expectedRepo);
+          }
+          if (parsedSpec.kind === "npm-exact" && resolvedVersion) {
+            const versionOk = e.version === resolvedVersion;
+            const integrityOk =
+              !expectedIntegrity ||
+              (e.source === "package"
+                ? e.integrity === expectedIntegrity
+                : !e.integrity || e.integrity === expectedIntegrity);
+            return versionOk && integrityOk;
+          }
+          if (parsedSpec.kind === "release-tarball") {
+            const expectedUrl = proposed.specifier.trim();
+            const tarballOk = e.version === expectedUrl || e.tarball === expectedUrl;
+            const integrityOk =
+              !expectedIntegrity ||
+              (e.source === "package"
+                ? e.integrity === expectedIntegrity
+                : !e.integrity || e.integrity === expectedIntegrity);
+            return tarballOk && integrityOk;
+          }
+          return false;
+        });
 
       if (!matchesProposed) {
         issues.push({
@@ -636,10 +725,15 @@ export function validateUpdateProposal(input) {
           message: `Lockfile entry for "${expectedName}" does not match proposed ${parsedSpec.kind === "github-commit" ? `commit ${proposed.commit}` : `version ${String(resolvedVersion)}`}`,
         });
       }
-      if (expectedIntegrity && lockEntries.some((e) => e.integrity && e.integrity !== expectedIntegrity)) {
+      if (
+        expectedIntegrity &&
+        (lockEntries.some((e) => e.integrity && e.integrity !== expectedIntegrity) ||
+          (parsedSpec.kind !== "github-commit" &&
+            (packageEntries.length === 0 || packageEntries.some((e) => e.integrity !== expectedIntegrity))))
+      ) {
         issues.push({
           code: "lockfile-integrity-mismatch",
-          message: `Lockfile integrity for "${expectedName}" disagrees with expected ${expectedIntegrity}`,
+          message: `Lockfile integrity for "${expectedName}" disagrees with or is missing expected ${expectedIntegrity}`,
         });
       }
     }

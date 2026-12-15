@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, matchesGlob, relative, resolve } from "node:path";
-import { extractCustomProperties, loadPackageSpec, stripCssComments } from "./package-spec.js";
+import {
+  extractCustomProperties,
+  extractMarkedBlock,
+  extractScopedCustomProperties,
+  loadPackageSpec,
+  stripCssComments,
+} from "./package-spec.js";
 
 const IGNORED_DIRS = new Set([".git", "node_modules", "coverage"]);
 const STYLE_EXTS = new Set([".css"]);
@@ -79,15 +85,37 @@ function isInsideVendoredDir(relPath, allowedVendoredDirs) {
 
 /**
  * @param {string} html
- * @returns {Array<{ name: string; attrs: Record<string, string>; raw: string; index: number }>}
+ * @returns {Array<{ name: string; attrs: Record<string, string>; raw: string; index: number; hasImplicitLabel: boolean }>}
  */
 function parseStartTags(html) {
-  /** @type {Array<{ name: string; attrs: Record<string, string>; raw: string; index: number }>} */
+  /** @type {Array<{ name: string; attrs: Record<string, string>; raw: string; index: number; hasImplicitLabel: boolean; _labelFrame?: { hasAccessibleText: boolean } }>} */
   const tags = [];
-  const tagPattern = /<([a-z][a-z0-9-]*)(\s[^<>]*)?\/?>/giu;
+  /** @type {Array<{ contentStart: number; attrs: Record<string, string>; hasAccessibleText: boolean }>} */
+  const labelStack = [];
+  const tagPattern = /<(\/?)([a-z][a-z0-9-]*)(\s[^<>]*)?(\/?)>/giu;
+
   for (const match of html.matchAll(tagPattern)) {
-    const name = match[1].toLowerCase();
-    const attrText = match[2] ?? "";
+    const isClosing = match[1] === "/";
+    const name = match[2].toLowerCase();
+    const attrText = match[3] ?? "";
+    const isSelfClosing = match[4] === "/";
+    const matchIndex = match.index ?? 0;
+
+    if (isClosing) {
+      if (name === "label" && labelStack.length > 0) {
+        const frame = labelStack.pop();
+        if (frame) {
+          const innerText = html
+            .slice(frame.contentStart, matchIndex)
+            .replace(/<[^>]+>/gu, " ")
+            .replace(/\s+/gu, " ")
+            .trim();
+          frame.hasAccessibleText = innerText.length > 0 || Boolean(frame.attrs["aria-label"]?.trim());
+        }
+      }
+      continue;
+    }
+
     /** @type {Record<string, string>} */
     const attrs = {};
     for (const attrMatch of attrText.matchAll(
@@ -96,8 +124,33 @@ function parseStartTags(html) {
       const attrName = attrMatch[1].toLowerCase();
       attrs[attrName] = attrMatch[2] ?? attrMatch[3] ?? attrMatch[4] ?? "";
     }
-    tags.push({ name, attrs, raw: match[0], index: match.index ?? 0 });
+
+    const enclosingLabel = labelStack.length > 0 ? labelStack[labelStack.length - 1] : undefined;
+    tags.push({
+      name,
+      attrs,
+      raw: match[0],
+      index: matchIndex,
+      hasImplicitLabel: false,
+      _labelFrame: enclosingLabel,
+    });
+
+    if (name === "label" && !isSelfClosing) {
+      labelStack.push({
+        contentStart: matchIndex + match[0].length,
+        attrs,
+        hasAccessibleText: false,
+      });
+    }
   }
+
+  for (const tag of tags) {
+    if (tag._labelFrame?.hasAccessibleText) {
+      tag.hasImplicitLabel = true;
+    }
+    delete tag._labelFrame;
+  }
+
   return tags;
 }
 
@@ -153,31 +206,47 @@ export function runSourceAudit(config) {
     findings.push({ ...finding, file: normalized });
   }
 
-  /** @type {Array<{ root: string; allowRootRelative: boolean; isBundledOutput: boolean }>} */
-  const scanRoots = [];
-  const seenRoots = new Set();
+  /** @type {Map<string, { root: string; allowRootRelative: boolean; isBundledOutput: boolean }>} */
+  const scanRootMap = new Map();
   for (const r of config.sourceAudit.roots) {
     const abs = resolve(r);
-    if (!seenRoots.has(abs)) {
-      seenRoots.add(abs);
-      scanRoots.push({ root: abs, allowRootRelative: config.sourceAudit.allowRootRelative, isBundledOutput: false });
+    if (!scanRootMap.has(abs)) {
+      scanRootMap.set(abs, {
+        root: abs,
+        allowRootRelative: config.sourceAudit.allowRootRelative,
+        isBundledOutput: false,
+      });
     }
   }
   for (const target of config.targets) {
     const abs = resolve(target.rootDir);
-    if (!seenRoots.has(abs)) {
-      seenRoots.add(abs);
-      scanRoots.push({
+    const targetIsBundled = target.kind === "react" || target.kind === "vite";
+    const existing = scanRootMap.get(abs);
+    if (existing) {
+      existing.allowRootRelative = existing.allowRootRelative || target.allowRootRelative;
+      existing.isBundledOutput = existing.isBundledOutput || targetIsBundled;
+    } else {
+      scanRootMap.set(abs, {
         root: abs,
         allowRootRelative: target.allowRootRelative,
-        isBundledOutput: target.kind === "react" || target.kind === "vite",
+        isBundledOutput: targetIsBundled,
       });
     }
   }
+  const scanRoots = [...scanRootMap.values()];
 
   let scannedFiles = 0;
 
   for (const { root, allowRootRelative, isBundledOutput } of scanRoots) {
+    if (!existsSync(root) || !statSync(root).isDirectory()) {
+      const relRoot = relative(config.packageRoot, root) || root;
+      recordFinding(relRoot, {
+        rule: "missing-audit-root",
+        severity: "error",
+        message: `Configured audit root directory does not exist: ${root}`,
+      });
+      continue;
+    }
     const files = walkFiles(root);
     let hasBundledUnbounded = false;
     let hasUnboundedLicense = false;
@@ -315,37 +384,21 @@ export function runSourceAudit(config) {
         }
 
         if (vendored) {
-          // Verify vendored tokens.css / themes.css have not drifted from authoritative package tokens.
+          // Verify vendored tokens.css / themes.css have not drifted from authoritative package tokens:
+          // check every required theme block AND every shared/non-theme scope independently.
           if (base === "tokens.css" || base === "themes.css") {
-            const actualProps = extractCustomProperties(stripped);
-            const expectedMap =
-              base === "tokens.css"
-                ? { ...pkgSpec.tokens.root, ...pkgSpec.tokens.appLight }
-                : { ...pkgSpec.tokens.appDark, ...pkgSpec.tokens.marketingDark, ...pkgSpec.tokens.marketingLight };
-
-            // Compare marked blocks precisely so dark/light blocks are checked against their own canonical block.
-            const blockMarkers =
-              base === "tokens.css"
-                ? [
-                    { marker: "app-light", expected: pkgSpec.tokens.appLight },
-                    { marker: "app-dark-auto", expected: pkgSpec.tokens.appDark },
-                  ]
-                : [
-                    { marker: "app-dark", expected: pkgSpec.tokens.appDark },
-                    { marker: "marketing-dark", expected: pkgSpec.tokens.marketingDark },
-                    { marker: "marketing-light", expected: pkgSpec.tokens.marketingLight },
-                  ];
-
-            let checkedBlocks = 0;
-            for (const { marker, expected } of blockMarkers) {
-              const pat = new RegExp(
-                `/\\*\\s*theme-block:${marker}:start\\s*\\*/([\\s\\S]*?)/\\*\\s*theme-block:${marker}:end\\s*\\*/`,
-                "u",
-              );
-              const m = seg.css.match(pat);
-              if (!m) continue;
-              checkedBlocks += 1;
-              const blockProps = extractCustomProperties(m[1]);
+            const canonicalFile = pkgSpec.tokens.files[base];
+            for (const [marker, expected] of Object.entries(canonicalFile.markers)) {
+              const blockCss = extractMarkedBlock(seg.css, marker);
+              if (blockCss === null) {
+                recordFinding(rel, {
+                  rule: "token-drift",
+                  severity: "error",
+                  message: `Missing required theme block "${marker}" in vendored ${base}`,
+                });
+                continue;
+              }
+              const blockProps = extractCustomProperties(blockCss);
               for (const [tok, expVal] of Object.entries(expected)) {
                 if (blockProps[tok] !== expVal) {
                   recordFinding(rel, {
@@ -357,13 +410,23 @@ export function runSourceAudit(config) {
               }
             }
 
-            if (checkedBlocks === 0) {
-              for (const [tok, expVal] of Object.entries(expectedMap)) {
-                if (tok in actualProps && actualProps[tok] !== expVal) {
+            const actualScoped = extractScopedCustomProperties(seg.css);
+            for (const [scopeKey, expectedProps] of Object.entries(canonicalFile.scoped)) {
+              const actualProps = actualScoped[scopeKey];
+              if (!actualProps) {
+                recordFinding(rel, {
+                  rule: "token-drift",
+                  severity: "error",
+                  message: `Missing required token scope "${scopeKey}" in vendored ${base}`,
+                });
+                continue;
+              }
+              for (const [tok, expVal] of Object.entries(expectedProps)) {
+                if (actualProps[tok] !== expVal) {
                   recordFinding(rel, {
                     rule: "token-drift",
                     severity: "error",
-                    message: `Token drift: ${tok} expected "${expVal}", got "${actualProps[tok]}"`,
+                    message: `Token drift in ${scopeKey}: ${tok} expected "${expVal}", got "${String(actualProps[tok])}"`,
                   });
                 }
               }
@@ -542,6 +605,7 @@ export function runSourceAudit(config) {
             tag.attrs.tabindex !== "-1"
           ) {
             const hasLabel =
+              tag.hasImplicitLabel ||
               Boolean(tag.attrs.id && labelForIds.has(tag.attrs.id)) ||
               Boolean(tag.attrs["aria-label"]?.trim()) ||
               Boolean(tag.attrs["aria-labelledby"]?.trim() && ids.has(tag.attrs["aria-labelledby"]));

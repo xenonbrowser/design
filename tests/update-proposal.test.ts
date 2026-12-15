@@ -33,6 +33,7 @@ interface ReleaseRecord {
 interface UpdateProposalModule {
   validateUpdateProposal: (input: {
     mode?: "release" | "commit-pin";
+    packageIdentity?: { name?: string; repository?: string; tagPrefix?: string };
     proposed: {
       version?: string;
       tag?: string;
@@ -459,6 +460,115 @@ describe("@xenonbrowser/design shared update proposal validation helper", () => 
     });
     expect(explicitRollback.ok).toBe(true);
     expect(explicitRollback.action).toBe("rollback");
+
+    // 7. Duplicate identical release records must be rejected rather than skipping release checks.
+    const duplicateReleaseRejected = validateUpdateProposal({
+      mode: "release",
+      proposed: {
+        version: "0.2.0",
+        tag: "v0.2.0",
+        commit: COMMIT_C,
+        specifier: `github:xenonbrowser/design#${COMMIT_C}`,
+      },
+      releaseMetadata: {
+        releases: [
+          { tag: "v0.2.0", version: "0.2.0", commit: COMMIT_B },
+          { tag: "v0.2.0", version: "0.2.0", commit: COMMIT_B },
+        ],
+      },
+    });
+    expect(duplicateReleaseRejected.ok).toBe(false);
+    expect(duplicateReleaseRejected.issues.map((i) => i.code)).toContain("duplicate-release-mapping");
+
+    // 8. Lockfile with updated specifier but stale resolved Git commit must be rejected.
+    const staleResolvedLockfile = `lockfileVersion: '9.0'
+
+importers:
+  .:
+    dependencies:
+      '@xenonbrowser/design':
+        specifier: github:xenonbrowser/design#${COMMIT_B}
+        version: https://codeload.github.com/xenonbrowser/design/tar.gz/${COMMIT_A}
+
+packages:
+  '@xenonbrowser/design@https://codeload.github.com/xenonbrowser/design/tar.gz/${COMMIT_A}':
+    resolution: {tarball: https://codeload.github.com/xenonbrowser/design/tar.gz/${COMMIT_A}}
+`;
+    const staleResolvedRejected = validateUpdateProposal({
+      mode: "release",
+      proposed: {
+        version: "0.2.0",
+        tag: "v0.2.0",
+        commit: COMMIT_B,
+        specifier: `github:xenonbrowser/design#${COMMIT_B}`,
+      },
+      releaseMetadata: {
+        releases: [{ tag: "v0.2.0", version: "0.2.0", commit: COMMIT_B }],
+      },
+      lockfile: staleResolvedLockfile,
+    });
+    expect(staleResolvedRejected.ok).toBe(false);
+    expect(staleResolvedRejected.issues.map((i) => i.code)).toContain("lockfile-mismatch");
+
+    // 9. Missing integrity in lockfile package entry must be rejected when expected integrity is known.
+    const missingIntegrity = validateUpdateProposal({
+      mode: "release",
+      proposed: {
+        version: "0.2.0",
+        tag: "v0.2.0",
+        commit: COMMIT_B,
+        specifier: "0.2.0",
+        integrity: INTEGRITY_B,
+      },
+      releaseMetadata: {
+        releases: [
+          {
+            version: "0.2.0",
+            tag: "v0.2.0",
+            commit: COMMIT_B,
+            integrity: INTEGRITY_B,
+          },
+        ],
+      },
+      lockfile: {
+        importers: { ".": { dependencies: { "@xenonbrowser/design": { specifier: "0.2.0", version: "0.2.0" } } } },
+        packages: { "@xenonbrowser/design@0.2.0": { resolution: {} } },
+      },
+    });
+    expect(missingIntegrity.ok).toBe(false);
+    expect(missingIntegrity.issues.map((i) => i.code)).toContain("lockfile-integrity-mismatch");
+
+    // 10. Release-tarball specifier with matching lockfile resolution and integrity must be accepted.
+    const tarballUrl = "https://github.com/xenonbrowser/design/releases/download/v0.2.0/xenonbrowser-design-0.2.0.tgz";
+    const tarballLockfile = `lockfileVersion: '9.0'
+
+importers:
+  .:
+    dependencies:
+      '@xenonbrowser/design':
+        specifier: ${tarballUrl}
+        version: ${tarballUrl}
+
+packages:
+  '@xenonbrowser/design@${tarballUrl}':
+    resolution: {tarball: ${tarballUrl}, integrity: ${INTEGRITY_B}}
+`;
+    const tarballAccepted = validateUpdateProposal({
+      mode: "release",
+      proposed: {
+        version: "0.2.0",
+        tag: "v0.2.0",
+        commit: COMMIT_B,
+        specifier: tarballUrl,
+        integrity: INTEGRITY_B,
+      },
+      releaseMetadata: {
+        releases: [{ tag: "v0.2.0", version: "0.2.0", commit: COMMIT_B, integrity: INTEGRITY_B }],
+      },
+      lockfile: tarballLockfile,
+    });
+    expect(tarballAccepted.ok, JSON.stringify(tarballAccepted.issues)).toBe(true);
+    expect(tarballAccepted.action).toBe("update");
   });
 
   it("validates an initial explicit commit pin before the first public release while rejecting floating refs", async () => {
@@ -510,5 +620,32 @@ describe("@xenonbrowser/design shared update proposal validation helper", () => 
     });
     expect(wrongRepo.ok).toBe(false);
     expect(wrongRepo.issues.map((i) => i.code)).toContain("package-identity-mismatch");
+
+    // Payload cannot override the trusted package identity root.
+    const spoofedIdentity = validateUpdateProposal({
+      mode: "commit-pin",
+      packageIdentity: { repository: "attacker/design" },
+      proposed: {
+        commit: COMMIT_A,
+        specifier: `github:attacker/design#${COMMIT_A}`,
+      },
+      releaseMetadata: { releases: [] },
+    });
+    expect(spoofedIdentity.ok).toBe(false);
+    expect(spoofedIdentity.issues.map((i) => i.code)).toContain("package-identity-mismatch");
+
+    // Pre-release commit-pin mode is rejected once a public release already exists.
+    const commitPinAfterRelease = validateUpdateProposal({
+      mode: "commit-pin",
+      proposed: {
+        commit: COMMIT_B,
+        specifier: `github:xenonbrowser/design#${COMMIT_B}`,
+      },
+      releaseMetadata: {
+        releases: [{ version: "0.1.0", tag: "v0.1.0", commit: COMMIT_A }],
+      },
+    });
+    expect(commitPinAfterRelease.ok).toBe(false);
+    expect(commitPinAfterRelease.issues.map((i) => i.code)).toContain("commit-pin-after-public-release");
   });
 });

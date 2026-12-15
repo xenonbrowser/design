@@ -15,15 +15,72 @@ export function stripCssComments(css) {
 /**
  * @param {string} css
  * @param {string} marker
- * @returns {string}
+ * @returns {string | null}
  */
-function extractMarkedBlock(css, marker) {
+export function extractMarkedBlock(css, marker) {
   const pattern = new RegExp(
     `/\\*\\s*theme-block:${marker}:start\\s*\\*/([\\s\\S]*?)/\\*\\s*theme-block:${marker}:end\\s*\\*/`,
     "u",
   );
   const match = css.match(pattern);
-  return match ? match[1] : "";
+  return match ? match[1] : null;
+}
+
+const MARKED_THEME_BLOCK_RE = new RegExp(
+  `/\\*\\s*theme-block:[a-z0-9-]+:start\\s*\\*${"/"}[\\s\\S]*?/\\*\\s*theme-block:[a-z0-9-]+:end\\s*\\*${"/"}`,
+  "gu",
+);
+
+/**
+ * Strip all marked theme blocks so shared/non-theme CSS blocks can be audited independently.
+ *
+ * @param {string} css
+ * @returns {string}
+ */
+export function stripMarkedThemeBlocks(css) {
+  return css.replace(MARKED_THEME_BLOCK_RE, "");
+}
+
+/**
+ * Extract `--xn-*` custom properties grouped by normalized selector / at-rule scope path
+ * (excluding marked theme blocks and ignoring `@layer` wrapper names).
+ *
+ * @param {string} css
+ * @returns {Record<string, Record<string, string>>}
+ */
+export function extractScopedCustomProperties(css) {
+  const cleaned = stripCssComments(stripMarkedThemeBlocks(css));
+  /** @type {Record<string, Record<string, string>>} */
+  const scoped = {};
+  /** @type {Array<{ header: string; declarations: string }>} */
+  const stack = [];
+  let tokenStart = 0;
+
+  for (let i = 0; i < cleaned.length; i += 1) {
+    const ch = cleaned[i];
+    if (ch === "{") {
+      const header = cleaned.slice(tokenStart, i).trim().replace(/\s+/gu, " ");
+      stack.push({ header, declarations: "" });
+      tokenStart = i + 1;
+    } else if (ch === "}") {
+      const tail = cleaned.slice(tokenStart, i);
+      const frame = stack.pop();
+      if (frame) {
+        frame.declarations += tail;
+        const props = extractCustomProperties(frame.declarations);
+        if (Object.keys(props).length > 0) {
+          const pathParts = [...stack.map((s) => s.header), frame.header].filter(
+            (part) => part.length > 0 && !part.startsWith("@layer "),
+          );
+          const scopeKey = pathParts.join(" > ") || ":root";
+          scoped[scopeKey] = { ...scoped[scopeKey], ...props };
+        }
+      }
+      tokenStart = i + 1;
+    }
+  }
+
+  return scoped;
 }
 
 /**
@@ -162,6 +219,13 @@ function walkFiles(dir, prefix = "") {
  *     appDark: Record<string, string>;
  *     marketingDark: Record<string, string>;
  *     marketingLight: Record<string, string>;
+ *     files: Record<
+ *       "tokens.css" | "themes.css",
+ *       {
+ *         markers: Record<string, Record<string, string>>;
+ *         scoped: Record<string, Record<string, string>>;
+ *       }
+ *     >;
  *   };
  *   brandHexColors: Set<string>;
  *   assets: Array<{ relPath: string; name: string; sha256: string; bytes: number }>;
@@ -196,10 +260,28 @@ export function loadPackageSpec(packageRoot) {
   const combined = `${tokensCss}\n${themesCss}`;
 
   const rootProps = extractCustomProperties(tokensCss);
-  const appLight = extractCustomProperties(extractMarkedBlock(combined, "app-light"));
-  const appDark = extractCustomProperties(extractMarkedBlock(combined, "app-dark"));
-  const marketingDark = extractCustomProperties(extractMarkedBlock(combined, "marketing-dark"));
-  const marketingLight = extractCustomProperties(extractMarkedBlock(combined, "marketing-light"));
+  const appLight = extractCustomProperties(extractMarkedBlock(combined, "app-light") ?? "");
+  const appDarkAuto = extractCustomProperties(extractMarkedBlock(tokensCss, "app-dark-auto") ?? "");
+  const appDark = extractCustomProperties(extractMarkedBlock(combined, "app-dark") ?? "");
+  const marketingDark = extractCustomProperties(extractMarkedBlock(combined, "marketing-dark") ?? "");
+  const marketingLight = extractCustomProperties(extractMarkedBlock(combined, "marketing-light") ?? "");
+  const tokenFiles = {
+    "tokens.css": {
+      markers: {
+        "app-light": appLight,
+        "app-dark-auto": appDarkAuto,
+      },
+      scoped: extractScopedCustomProperties(tokensCss),
+    },
+    "themes.css": {
+      markers: {
+        "app-dark": appDark,
+        "marketing-dark": marketingDark,
+        "marketing-light": marketingLight,
+      },
+      scoped: extractScopedCustomProperties(themesCss),
+    },
+  };
 
   // Collect distinctive Xenon brand hex literals (excluding generic #ffffff / #000000).
   const GENERIC_HEX = new Set(["#ffffff", "#000000", "#fff", "#000"]);
@@ -260,6 +342,7 @@ export function loadPackageSpec(packageRoot) {
       appDark,
       marketingDark,
       marketingLight,
+      files: tokenFiles,
     },
     brandHexColors,
     assets,
