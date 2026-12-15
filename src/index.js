@@ -2,15 +2,26 @@ export const PACKAGE_NAME = "@xenonbrowser/design";
 
 export const CSS_LAYERS = Object.freeze(["xenon.tokens", "xenon.base", "xenon.controls"]);
 
+export const THEMES = Object.freeze(["light", "dark"]);
+
+export const TREATMENTS = Object.freeze(["app", "marketing"]);
+
 export const STYLE_EXPORTS = Object.freeze({
   default: "@xenonbrowser/design/styles",
   index: "@xenonbrowser/design/styles/index.css",
+  fonts: "@xenonbrowser/design/styles/fonts.css",
   tokens: "@xenonbrowser/design/styles/tokens.css",
+  themes: "@xenonbrowser/design/styles/themes.css",
   base: "@xenonbrowser/design/styles/base.css",
 });
 
 export const ASSET_EXPORTS = Object.freeze({
   surfaceGrid: "@xenonbrowser/design/assets/surface-grid.svg",
+  symbol: "@xenonbrowser/design/assets/symbol.svg",
+  stars: "@xenonbrowser/design/assets/stars.svg",
+  warp: "@xenonbrowser/design/assets/warp.svg",
+  unboundedFont: "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
+  unboundedLicense: "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt",
 });
 
 export const EXPORTS = Object.freeze({

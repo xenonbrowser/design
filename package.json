@@ -12,7 +12,9 @@
     },
     "./styles": "./src/styles/index.css",
     "./styles/index.css": "./src/styles/index.css",
+    "./styles/fonts.css": "./src/styles/fonts.css",
     "./styles/tokens.css": "./src/styles/tokens.css",
+    "./styles/themes.css": "./src/styles/themes.css",
     "./styles/base.css": "./src/styles/base.css",
     "./assets/*": "./src/assets/*",
     "./package.json": "./package.json"

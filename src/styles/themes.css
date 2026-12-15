@@ -1,0 +1,264 @@
+@layer xenon.tokens {
+  [data-xn-theme="light"] {
+    color-scheme: light;
+  }
+
+  /* theme-block:app-dark:start */
+  [data-xn-theme="dark"],
+  [data-xn-theme="dark"] [data-xn-surface="app"]:not([data-xn-theme="light"]),
+  [data-xn-theme="dark"] [data-xn-treatment="app"]:not([data-xn-theme="light"]),
+  [data-xn-theme="dark"] [data-xn-surface="patterned"]:not([data-xn-theme="light"]) {
+    color-scheme: dark;
+
+    --xn-color-surface: #0b1121;
+    --xn-color-surface-subtle: #121a2f;
+    --xn-color-surface-raised: #18223d;
+    --xn-color-surface-glass: rgb(18 26 47 / 0.82);
+    --xn-color-surface-overlay: rgb(2 6 18 / 0.72);
+
+    --xn-color-text: #f0f6ff;
+    --xn-color-text-secondary: #c2d0ea;
+    --xn-color-text-muted: #8fa2c7;
+    --xn-color-text-inverse: #0b1121;
+
+    --xn-color-border: #263452;
+    --xn-color-border-subtle: #1c2740;
+    --xn-color-border-strong: #6b7fa8;
+
+    --xn-color-accent: #7cc4ff;
+    --xn-color-accent-hover: #a8daff;
+    --xn-color-accent-subtle: rgb(124 196 255 / 0.14);
+    --xn-color-accent-text: #07122b;
+    --xn-color-accent-secondary: #a58cff;
+
+    --xn-color-link: #8bcaff;
+    --xn-color-link-hover: #ccebff;
+    --xn-color-link-underline: rgb(139 202 255 / 0.42);
+    --xn-color-code-bg: rgb(139 202 255 / 0.12);
+    --xn-color-code-text: #ccebff;
+
+    --xn-color-success: #7be5b0;
+    --xn-color-success-bg: #0d2922;
+    --xn-color-success-border: #2a6e58;
+
+    --xn-color-warning: #ffcf8c;
+    --xn-color-warning-bg: #2e210e;
+    --xn-color-warning-border: #7a5724;
+
+    --xn-color-danger: #ffa8a8;
+    --xn-color-danger-bg: #33141c;
+    --xn-color-danger-border: #873847;
+
+    --xn-color-info: #99d4ff;
+    --xn-color-info-bg: #112447;
+    --xn-color-info-border: #325d99;
+
+    --xn-focus-color: #99d4ff;
+    --xn-focus-offset-color: #0b1121;
+    --xn-focus-ring: 0 0 0 2px var(--xn-focus-offset-color), 0 0 0 4px var(--xn-focus-color);
+
+    --xn-shadow-xs: 0 1px 2px rgb(2 4 14 / 0.35);
+    --xn-shadow-sm: 0 3px 10px rgb(2 4 14 / 0.42);
+    --xn-shadow-md: 0 10px 28px rgb(2 4 14 / 0.56);
+    --xn-shadow-lg: 0 20px 48px rgb(2 4 14 / 0.68);
+    --xn-shadow-glow: 0 0 0 1px rgb(153 212 255 / 0.16), 0 8px 24px rgb(56 144 255 / 0.2);
+    --xn-shadow-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+  /* theme-block:app-dark:end */
+
+  /* Atmospheric marketing treatment: defaults to the signature deep-indigo world
+     from xenon-browser/site/src/style.css, with full light-theme role parity below. */
+  /* theme-block:marketing-dark:start */
+  [data-xn-surface="marketing"],
+  [data-xn-treatment="marketing"],
+  [data-xn-theme="dark"][data-xn-surface="marketing"],
+  [data-xn-theme="dark"][data-xn-treatment="marketing"] {
+    color-scheme: dark;
+
+    --xn-text-body: 1.0625rem;
+    --xn-leading-body: var(--xn-leading-relaxed);
+
+    --xn-color-surface: #0f1d52;
+    --xn-color-surface-subtle: #14245e;
+    --xn-color-surface-raised: #1a2d6e;
+    --xn-color-surface-glass: rgb(20 31 70 / 0.78);
+    --xn-color-surface-overlay: rgb(4 10 28 / 0.72);
+
+    --xn-color-text: #f0f6ff;
+    --xn-color-text-secondary: #b5c4e4;
+    --xn-color-text-muted: #98a9cc;
+    --xn-color-text-inverse: #07122b;
+
+    --xn-color-border: rgb(166 214 255 / 0.24);
+    --xn-color-border-subtle: rgb(156 204 255 / 0.14);
+    --xn-color-border-strong: #7d95c9;
+
+    --xn-color-accent: #99d4ff;
+    --xn-color-accent-hover: #ccebff;
+    --xn-color-accent-subtle: rgb(153 212 255 / 0.16);
+    --xn-color-accent-text: #07122b;
+    --xn-color-accent-secondary: #8b6bff;
+
+    --xn-color-link: #99d4ff;
+    --xn-color-link-hover: #ccebff;
+    --xn-color-link-underline: rgb(153 212 255 / 0.42);
+    --xn-color-code-bg: rgb(153 212 255 / 0.12);
+    --xn-color-code-text: #ccebff;
+
+    --xn-color-success: #8ef0c0;
+    --xn-color-success-bg: #103242;
+    --xn-color-success-border: #3a8f7a;
+
+    --xn-color-warning: #ffd0b5;
+    --xn-color-warning-bg: #33263d;
+    --xn-color-warning-border: #9c725e;
+
+    --xn-color-danger: #ffb4b4;
+    --xn-color-danger-bg: #381c3a;
+    --xn-color-danger-border: #a35469;
+
+    --xn-color-info: #ccebff;
+    --xn-color-info-bg: #18306e;
+    --xn-color-info-border: #5a8ed6;
+
+    --xn-focus-color: #ccebff;
+    --xn-focus-offset-color: #0f1d52;
+    --xn-focus-ring: 0 0 0 2px var(--xn-focus-offset-color), 0 0 0 4px var(--xn-focus-color);
+
+    --xn-shadow-xs: 0 2px 8px rgb(4 10 28 / 0.35);
+    --xn-shadow-sm: 0 0.45rem 1.4rem rgb(4 8 28 / 0.45);
+    --xn-shadow-md: 0 0.65rem 1.9rem rgb(3 7 24 / 0.55);
+    --xn-shadow-lg: 0 1.85rem 4.75rem rgb(2 4 16 / 0.8);
+    --xn-shadow-glow: 0 0.45rem 1.8rem rgb(104 196 255 / 0.34);
+    --xn-shadow-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.18);
+
+    --xn-marketing-top-cap: linear-gradient(
+      180deg,
+      #0f1d52 0%,
+      #0f1d52 2rem,
+      rgb(15 29 82 / 0.88) 4.5rem,
+      rgb(15 29 82 / 0.48) 8.5rem,
+      rgb(15 29 82 / 0.14) 12.5rem,
+      rgb(15 29 82 / 0) 16rem
+    );
+    --xn-marketing-field:
+      radial-gradient(76rem 48rem at 50% 8rem, rgb(64 134 255 / 0.44), transparent 68%),
+      radial-gradient(54rem 42rem at 86% 18%, rgb(139 107 255 / 0.24), transparent 66%),
+      radial-gradient(58rem 44rem at 14% 40%, rgb(72 192 255 / 0.2), transparent 66%),
+      radial-gradient(60rem 46rem at 84% 62%, rgb(138 96 255 / 0.22), transparent 66%),
+      radial-gradient(56rem 42rem at 18% 82%, rgb(72 184 255 / 0.2), transparent 68%),
+      radial-gradient(64rem 40rem at 78% 96%, rgb(104 148 255 / 0.18), transparent 70%),
+      linear-gradient(180deg, #0f1d52 0%, #15286a 16%, #0e1a4a 36%, #0b143b 56%, #0e1948 76%, #0f1d52 100%);
+    --xn-marketing-heading-gradient: linear-gradient(180deg, #ffffff 20%, #c2e2ff 100%);
+    --xn-marketing-heading-shadow: 0 0.4rem 2.2rem rgb(88 176 255 / 0.22);
+    --xn-marketing-footer-gradient: linear-gradient(180deg, transparent 0%, rgb(11 21 60 / 0.62) 28%, #0f1d52 100%);
+    --xn-marketing-ambient-cyan: radial-gradient(
+      closest-side,
+      rgb(76 196 255 / 0.28),
+      rgb(128 100 255 / 0.12) 55%,
+      transparent
+    );
+    --xn-marketing-ambient-violet: radial-gradient(
+      closest-side,
+      rgb(142 104 255 / 0.28),
+      rgb(76 188 255 / 0.12) 55%,
+      transparent
+    );
+  }
+  /* theme-block:marketing-dark:end */
+
+  /* theme-block:marketing-light:start */
+  [data-xn-theme="light"][data-xn-surface="marketing"],
+  [data-xn-theme="light"][data-xn-treatment="marketing"],
+  [data-xn-theme="light"] [data-xn-surface="marketing"]:not([data-xn-theme="dark"]),
+  [data-xn-theme="light"] [data-xn-treatment="marketing"]:not([data-xn-theme="dark"]) {
+    color-scheme: light;
+
+    --xn-text-body: 1.0625rem;
+    --xn-leading-body: var(--xn-leading-relaxed);
+
+    --xn-color-surface: #eff5ff;
+    --xn-color-surface-subtle: #e2edff;
+    --xn-color-surface-raised: #ffffff;
+    --xn-color-surface-glass: rgb(255 255 255 / 0.84);
+    --xn-color-surface-overlay: rgb(12 23 56 / 0.42);
+
+    --xn-color-text: #0c1738;
+    --xn-color-text-secondary: #2c3d69;
+    --xn-color-text-muted: #475985;
+    --xn-color-text-inverse: #f0f6ff;
+
+    --xn-color-border: rgb(22 80 196 / 0.2);
+    --xn-color-border-subtle: rgb(22 80 196 / 0.12);
+    --xn-color-border-strong: #5f72a0;
+
+    --xn-color-accent: #1650c4;
+    --xn-color-accent-hover: #0e3ea0;
+    --xn-color-accent-subtle: rgb(22 80 196 / 0.1);
+    --xn-color-accent-text: #ffffff;
+    --xn-color-accent-secondary: #6846d9;
+
+    --xn-color-link: #1650c4;
+    --xn-color-link-hover: #0e3ea0;
+    --xn-color-link-underline: rgb(22 80 196 / 0.38);
+    --xn-color-code-bg: rgb(22 80 196 / 0.09);
+    --xn-color-code-text: #0e3ea0;
+
+    --xn-color-success: #0d663a;
+    --xn-color-success-bg: #e8faf0;
+    --xn-color-success-border: #7fd4a6;
+
+    --xn-color-warning: #864700;
+    --xn-color-warning-bg: #fff6e5;
+    --xn-color-warning-border: #edb860;
+
+    --xn-color-danger: #b02018;
+    --xn-color-danger-bg: #feeeee;
+    --xn-color-danger-border: #ef9c94;
+
+    --xn-color-info: #134fa0;
+    --xn-color-info-bg: #e6f1ff;
+    --xn-color-info-border: #8ebbf5;
+
+    --xn-focus-color: #1650c4;
+    --xn-focus-offset-color: #eff5ff;
+    --xn-focus-ring: 0 0 0 2px var(--xn-focus-offset-color), 0 0 0 4px var(--xn-focus-color);
+
+    --xn-shadow-xs: 0 1px 3px rgb(12 23 56 / 0.07);
+    --xn-shadow-sm: 0 4px 14px rgb(12 23 56 / 0.09);
+    --xn-shadow-md: 0 10px 28px rgb(12 23 56 / 0.12);
+    --xn-shadow-lg: 0 20px 44px rgb(12 23 56 / 0.16);
+    --xn-shadow-glow: 0 0.45rem 1.8rem rgb(22 80 196 / 0.18);
+    --xn-shadow-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.92);
+
+    --xn-marketing-top-cap: linear-gradient(
+      180deg,
+      #eff5ff 0%,
+      #eff5ff 2rem,
+      rgb(239 245 255 / 0.88) 4.5rem,
+      rgb(239 245 255 / 0.45) 8.5rem,
+      rgb(239 245 255 / 0) 16rem
+    );
+    --xn-marketing-field:
+      radial-gradient(76rem 48rem at 50% 8rem, rgb(92 158 255 / 0.24), transparent 68%),
+      radial-gradient(54rem 42rem at 86% 18%, rgb(139 107 255 / 0.16), transparent 66%),
+      radial-gradient(58rem 44rem at 14% 40%, rgb(84 196 255 / 0.14), transparent 66%),
+      linear-gradient(180deg, #eff5ff 0%, #e5efff 24%, #f4f8ff 56%, #ebf2ff 100%);
+    --xn-marketing-heading-gradient: linear-gradient(180deg, #0c1738 20%, #1d479e 100%);
+    --xn-marketing-heading-shadow: 0 0.35rem 1.6rem rgb(22 80 196 / 0.14);
+    --xn-marketing-footer-gradient: linear-gradient(180deg, transparent 0%, rgb(226 237 255 / 0.72) 32%, #e2edff 100%);
+    --xn-marketing-ambient-cyan: radial-gradient(
+      closest-side,
+      rgb(56 154 255 / 0.18),
+      rgb(120 96 255 / 0.08) 55%,
+      transparent
+    );
+    --xn-marketing-ambient-violet: radial-gradient(
+      closest-side,
+      rgb(130 96 255 / 0.18),
+      rgb(56 154 255 / 0.08) 55%,
+      transparent
+    );
+  }
+  /* theme-block:marketing-light:end */
+}
