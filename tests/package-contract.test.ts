@@ -26,7 +26,14 @@ const PUBLISH_SCRIPT = join(REPO_ROOT, "scripts/publish-npm.mjs");
 const VERIFY_SCRIPT = join(REPO_ROOT, "scripts/verify-package-archive.mjs");
 const FIXTURES_DIR = join(REPO_ROOT, "tests/fixtures");
 
-const REQUIRED_STYLE_EXPORTS = ["./styles", "./styles/index.css", "./styles/tokens.css", "./styles/base.css"] as const;
+const REQUIRED_STYLE_EXPORTS = [
+  "./styles",
+  "./styles/index.css",
+  "./styles/fonts.css",
+  "./styles/tokens.css",
+  "./styles/themes.css",
+  "./styles/base.css",
+] as const;
 
 const FORBIDDEN_LIFECYCLE_SCRIPTS = ["preinstall", "install", "postinstall", "prepare", "prepack", "postpack"] as const;
 
@@ -165,9 +172,17 @@ function resolveExportsViaNode(packageRoot: string): {
       "@xenonbrowser/design",
       "@xenonbrowser/design/styles",
       "@xenonbrowser/design/styles/index.css",
+      "@xenonbrowser/design/styles/fonts.css",
       "@xenonbrowser/design/styles/tokens.css",
+      "@xenonbrowser/design/styles/themes.css",
       "@xenonbrowser/design/styles/base.css",
       "@xenonbrowser/design/assets/surface-grid.svg",
+      "@xenonbrowser/design/assets/symbol.svg",
+      "@xenonbrowser/design/assets/stars.svg",
+      "@xenonbrowser/design/assets/warp.svg",
+      "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
+      "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt",
+      "@xenonbrowser/design/NOTICE.md",
       "@xenonbrowser/design/package.json",
     ];
     const resolved = {};
@@ -222,15 +237,24 @@ function buildStaticConsumerFixture(
   const vendorRoot = join(outDir, "vendor/xenon-design");
   cpSync(join(packageRoot, "src/styles"), join(vendorRoot, "styles"), { recursive: true });
   cpSync(join(packageRoot, "src/assets"), join(vendorRoot, "assets"), { recursive: true });
+  cpSync(join(packageRoot, "NOTICE.md"), join(vendorRoot, "NOTICE.md"));
 
   const resolvedExports: Record<string, string> = {};
   for (const specifier of [
     "@xenonbrowser/design",
     "@xenonbrowser/design/styles",
     "@xenonbrowser/design/styles/index.css",
+    "@xenonbrowser/design/styles/fonts.css",
     "@xenonbrowser/design/styles/tokens.css",
+    "@xenonbrowser/design/styles/themes.css",
     "@xenonbrowser/design/styles/base.css",
     "@xenonbrowser/design/assets/surface-grid.svg",
+    "@xenonbrowser/design/assets/symbol.svg",
+    "@xenonbrowser/design/assets/stars.svg",
+    "@xenonbrowser/design/assets/warp.svg",
+    "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
+    "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt",
+    "@xenonbrowser/design/NOTICE.md",
     "@xenonbrowser/design/package.json",
   ]) {
     const absPath = resolveExportTarget(packageRoot, specifier);
@@ -262,9 +286,32 @@ function buildStaticConsumerFixture(
   }
 
   walkCss(indexCssPath);
-  const html = readFileSync(join(outDir, "index.html"), "utf8");
-  expect(html).toContain("./vendor/xenon-design/styles/index.css");
-  expect(html.match(REMOTE_URL_PATTERN)).toBeNull();
+
+  const expectedStylesheets: Record<string, string> = {
+    "index.html": "./vendor/xenon-design/styles/index.css",
+    "nested/page/index.html": "../../vendor/xenon-design/styles/index.css",
+  };
+  const htmlPages = listFilesRecursive(outDir).filter((file) => file.endsWith(".html"));
+  expect(htmlPages).toContain("index.html");
+  expect(htmlPages).toContain("nested/page/index.html");
+
+  for (const htmlRel of htmlPages) {
+    const htmlPath = join(outDir, htmlRel);
+    const html = readFileSync(htmlPath, "utf8");
+    const expectedCssHref = expectedStylesheets[htmlRel];
+    if (expectedCssHref) {
+      expect(html, `${htmlRel} must link the packaged stylesheet at ${expectedCssHref}`).toContain(
+        `<link rel="stylesheet" href="${expectedCssHref}" />`,
+      );
+    }
+    expect(html.match(REMOTE_URL_PATTERN), `Remote URL in ${htmlRel}`).toBeNull();
+    for (const match of html.matchAll(/(?:href|src)="([^"]+)"/gu)) {
+      const ref = match[1];
+      expect(ref.startsWith("/"), `Root-relative URL ${ref} in ${htmlRel} breaks nested/offline builds`).toBe(false);
+      const target = resolve(dirname(htmlPath), ref);
+      expect(existsSync(target), `Unresolved local reference ${ref} in ${htmlRel}`).toBe(true);
+    }
+  }
 
   return {
     resolvedExports,
@@ -310,6 +357,7 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
 
   await viteBuild({
     root: tempRoot,
+    base: "./",
     configFile: false,
     logLevel: "silent",
     plugins: [isolationGuard],
@@ -328,8 +376,22 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
   const cssContent = cssFiles.map((file) => readFileSync(join(distDir, file), "utf8")).join("\n");
   expect(cssContent.match(REMOTE_URL_PATTERN)).toBeNull();
 
-  const assetFiles = distFiles.filter((file) => file.endsWith(".svg"));
-  expect(assetFiles.length).toBeGreaterThan(0);
+  const assetFiles = distFiles.filter(
+    (file) => file.endsWith(".svg") || file.endsWith(".woff2") || file.endsWith(".txt") || file.endsWith(".md"),
+  );
+  expect(
+    assetFiles.some((file) => file.endsWith(".woff2")),
+    "Vite bundle missing Unbounded.woff2",
+  ).toBe(true);
+  expect(
+    assetFiles.some((file) => file.endsWith(".txt")),
+    "Vite bundle missing Unbounded-LICENSE.txt",
+  ).toBe(true);
+  expect(
+    assetFiles.some((file) => file.endsWith(".md")),
+    "Vite bundle missing NOTICE.md",
+  ).toBe(true);
+  expect(assetFiles.filter((file) => file.endsWith(".svg")).length).toBeGreaterThanOrEqual(4);
 
   const outputManifest: Record<string, string> = {};
   for (const file of distFiles) {
@@ -387,7 +449,18 @@ describe("@xenonbrowser/design package contract", () => {
     expect(files.length).toBeGreaterThan(0);
 
     for (const rel of files) {
-      const content = readFileSync(join(srcRoot, rel), "utf8");
+      const fullPath = join(srcRoot, rel);
+      if (rel.endsWith(".woff2")) {
+        const fontBytes = readFileSync(fullPath);
+        expect(fontBytes.subarray(0, 4).toString("ascii"), `Invalid WOFF2 header in ${rel}`).toBe("wOF2");
+        continue;
+      }
+      const content = readFileSync(fullPath, "utf8");
+      if (rel === "assets/fonts/Unbounded-LICENSE.txt") {
+        // Verbatim SIL OFL 1.1 notice carries upstream copyright/FAQ reference links as legal text.
+        expect(content).toContain("SIL OPEN FONT LICENSE Version 1.1");
+        continue;
+      }
       if (rel.endsWith(".svg")) {
         // XML namespace declaration is not a remote asset load.
         const stripped = content.replaceAll('xmlns="http://www.w3.org/2000/svg"', "");
@@ -443,9 +516,16 @@ describe("@xenonbrowser/design package contract", () => {
     expect(archivedFiles).toContain("src/index.js");
     expect(archivedFiles).toContain("src/index.d.ts");
     expect(archivedFiles).toContain("src/styles/index.css");
+    expect(archivedFiles).toContain("src/styles/fonts.css");
     expect(archivedFiles).toContain("src/styles/tokens.css");
+    expect(archivedFiles).toContain("src/styles/themes.css");
     expect(archivedFiles).toContain("src/styles/base.css");
     expect(archivedFiles).toContain("src/assets/surface-grid.svg");
+    expect(archivedFiles).toContain("src/assets/symbol.svg");
+    expect(archivedFiles).toContain("src/assets/stars.svg");
+    expect(archivedFiles).toContain("src/assets/warp.svg");
+    expect(archivedFiles).toContain("src/assets/fonts/Unbounded.woff2");
+    expect(archivedFiles).toContain("src/assets/fonts/Unbounded-LICENSE.txt");
 
     for (const forbiddenPrefix of [".github/", "scripts/", "tests/", "docs/", "node_modules/"]) {
       expect(

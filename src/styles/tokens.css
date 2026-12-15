@@ -1,29 +1,285 @@
 @layer xenon.tokens {
   :root {
+    /* Brand reference primitives extracted from Xenon Browser's visual identity.
+       Prefer semantic --xn-color-* tokens in components and layouts. */
+    --xn-brand-indigo-950: #0b143b;
+    --xn-brand-indigo-900: #0f1d52;
+    --xn-brand-indigo-800: #15286a;
+    --xn-brand-ice: #f0f6ff;
+    --xn-brand-haze: #b5c4e4;
+    --xn-brand-muted: #8495ba;
+    --xn-brand-glint: #99d4ff;
+    --xn-brand-glint-bright: #ccebff;
+    --xn-brand-violet: #8b6bff;
+
+    /* Typography: Unbounded for display headings, system face for body copy. */
+    --xn-font-display: "Unbounded", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --xn-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --xn-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --xn-color-surface: #ffffff;
-    --xn-color-surface-subtle: #f6f8fa;
-    --xn-color-text: #111318;
-    --xn-color-text-muted: #525866;
-    --xn-color-border: #d8dee6;
-    --xn-color-accent: #1d63ed;
-    --xn-focus-ring: 0 0 0 2px #1d63ed;
+
+    /* Type scale (rem-based so browser text scaling works proportionally). */
+    --xn-text-xs: 0.75rem;
+    --xn-text-sm: 0.875rem;
+    --xn-text-base: 1rem;
+    --xn-text-body: 1rem;
+    --xn-text-lead: clamp(1.0625rem, 1.8vw, 1.225rem);
+    --xn-text-lg: 1.125rem;
+    --xn-text-xl: 1.25rem;
+    --xn-text-2xl: clamp(1.5rem, 3.2vw, 2.25rem);
+    --xn-text-3xl: clamp(1.75rem, 4.2vw, 2.85rem);
+    --xn-text-display: clamp(2rem, 5.4vw, 4.1rem);
+    --xn-text-display-subpage: clamp(2rem, 5vw, 3.25rem);
+
+    --xn-weight-regular: 400;
+    --xn-weight-medium: 500;
+    --xn-weight-semibold: 600;
+    --xn-weight-bold: 700;
+
+    --xn-leading-tight: 1.08;
+    --xn-leading-snug: 1.28;
+    --xn-leading-normal: 1.5;
+    --xn-leading-relaxed: 1.62;
+    --xn-leading-body: 1.5;
+
+    --xn-tracking-tighter: -0.035em;
+    --xn-tracking-tight: -0.02em;
+    --xn-tracking-normal: 0em;
+    --xn-tracking-wide: 0.06em;
+    --xn-tracking-wider: 0.08em;
+
+    --xn-measure-heading: 18ch;
+    --xn-measure-lead: 50ch;
+    --xn-measure-prose: 58ch;
+    --xn-measure-wide: 66ch;
+
+    /* Spacing and layout containers. */
+    --xn-space-0: 0rem;
+    --xn-space-1: 0.25rem;
+    --xn-space-2: 0.5rem;
+    --xn-space-3: 0.75rem;
+    --xn-space-4: 1rem;
+    --xn-space-5: 1.25rem;
+    --xn-space-6: 1.5rem;
+    --xn-space-8: 2rem;
+    --xn-space-10: 2.5rem;
+    --xn-space-12: 3rem;
+    --xn-space-16: 4rem;
+    --xn-space-20: 5rem;
+    --xn-space-24: 6rem;
+    --xn-container-max: 70rem;
+    --xn-container-gutter: 1.25rem;
+
+    /* Corner radii. */
+    --xn-radius-xs: 4px;
     --xn-radius-sm: 6px;
     --xn-radius-md: 10px;
-    --xn-space-2: 0.5rem;
-    --xn-space-4: 1rem;
+    --xn-radius-lg: 16px;
+    --xn-radius-xl: 24px;
+    --xn-radius-pill: 999px;
+
+    /* Focus geometry. */
+    --xn-focus-width: 2px;
+    --xn-focus-offset: 2px;
+
+    /* Layering / z-index scale. */
+    --xn-z-behind: -1;
+    --xn-z-base: 0;
+    --xn-z-raised: 10;
+    --xn-z-sticky: 20;
+    --xn-z-overlay: 40;
+    --xn-z-modal: 60;
+    --xn-z-popover: 80;
+    --xn-z-toast: 100;
+
+    /* Motion durations and curves. */
+    --xn-duration-instant: 0ms;
+    --xn-duration-fast: 150ms;
+    --xn-duration-normal: 240ms;
+    --xn-duration-slow: 420ms;
+    --xn-duration-ambient: 12000ms;
+    --xn-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --xn-ease-decelerate: cubic-bezier(0.22, 1, 0.36, 1);
+    --xn-ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
+
+    /* Atmospheric marketing field geometry and default dark gradients. */
+    --xn-marketing-burst-focus: max(9rem, 50vw - 27rem);
+    --xn-marketing-burst-reach: 64rem;
+    --xn-marketing-stars-size: 60rem;
+    --xn-marketing-top-cap: linear-gradient(
+      180deg,
+      #0f1d52 0%,
+      #0f1d52 2rem,
+      rgb(15 29 82 / 0.88) 4.5rem,
+      rgb(15 29 82 / 0.48) 8.5rem,
+      rgb(15 29 82 / 0.14) 12.5rem,
+      rgb(15 29 82 / 0) 16rem
+    );
+    --xn-marketing-field:
+      radial-gradient(76rem 48rem at 50% 8rem, rgb(64 134 255 / 0.44), transparent 68%),
+      radial-gradient(54rem 42rem at 86% 18%, rgb(139 107 255 / 0.24), transparent 66%),
+      radial-gradient(58rem 44rem at 14% 40%, rgb(72 192 255 / 0.2), transparent 66%),
+      radial-gradient(60rem 46rem at 84% 62%, rgb(138 96 255 / 0.22), transparent 66%),
+      radial-gradient(56rem 42rem at 18% 82%, rgb(72 184 255 / 0.2), transparent 68%),
+      radial-gradient(64rem 40rem at 78% 96%, rgb(104 148 255 / 0.18), transparent 70%),
+      linear-gradient(180deg, #0f1d52 0%, #15286a 16%, #0e1a4a 36%, #0b143b 56%, #0e1948 76%, #0f1d52 100%);
+    --xn-marketing-heading-gradient: linear-gradient(180deg, #ffffff 20%, #c2e2ff 100%);
+    --xn-marketing-heading-shadow: 0 0.4rem 2.2rem rgb(88 176 255 / 0.22);
+    --xn-marketing-footer-gradient: linear-gradient(180deg, transparent 0%, rgb(11 21 60 / 0.62) 28%, #0f1d52 100%);
+    --xn-marketing-ambient-cyan: radial-gradient(
+      closest-side,
+      rgb(76 196 255 / 0.28),
+      rgb(128 100 255 / 0.12) 55%,
+      transparent
+    );
+    --xn-marketing-ambient-violet: radial-gradient(
+      closest-side,
+      rgb(142 104 255 / 0.28),
+      rgb(76 188 255 / 0.12) 55%,
+      transparent
+    );
   }
 
-  @media (prefers-color-scheme: dark) {
+  @media (max-width: 62rem) {
     :root {
-      --xn-color-surface: #0b0e14;
-      --xn-color-surface-subtle: #141923;
-      --xn-color-text: #f3f5f9;
-      --xn-color-text-muted: #9aa4b5;
-      --xn-color-border: #262e3d;
-      --xn-color-accent: #5c9dff;
-      --xn-focus-ring: 0 0 0 2px #5c9dff;
+      --xn-marketing-burst-focus: -4rem;
+      --xn-marketing-burst-reach: 30rem;
+    }
+  }
+
+  /* theme-block:app-light:start */
+  :root,
+  [data-xn-theme="light"],
+  :where([data-xn-surface="marketing"], [data-xn-treatment="marketing"])
+    :where([data-xn-surface="app"], [data-xn-treatment="app"], [data-xn-surface="patterned"]) {
+    --xn-color-surface: #f8fafd;
+    --xn-color-surface-subtle: #eef3fa;
+    --xn-color-surface-raised: #ffffff;
+    --xn-color-surface-glass: rgb(248 251 255 / 0.9);
+    --xn-color-surface-overlay: rgb(11 17 33 / 0.48);
+
+    --xn-color-text: #0f172a;
+    --xn-color-text-secondary: #334155;
+    --xn-color-text-muted: #51607a;
+    --xn-color-text-inverse: #f0f6ff;
+
+    --xn-color-border: #d4dce8;
+    --xn-color-border-subtle: #e4eaf3;
+    --xn-color-border-strong: #64748b;
+
+    --xn-color-accent: #1654c8;
+    --xn-color-accent-hover: #0f43a8;
+    --xn-color-accent-subtle: rgb(22 84 200 / 0.1);
+    --xn-color-accent-text: #ffffff;
+    --xn-color-accent-secondary: #6846d9;
+
+    --xn-color-link: #1654c8;
+    --xn-color-link-hover: #0f43a8;
+    --xn-color-link-underline: rgb(22 84 200 / 0.36);
+    --xn-color-code-bg: rgb(22 84 200 / 0.08);
+    --xn-color-code-text: #0f43a8;
+
+    --xn-color-success: #0f6a3b;
+    --xn-color-success-bg: #ecfdf3;
+    --xn-color-success-border: #86d9ab;
+
+    --xn-color-warning: #8a4b00;
+    --xn-color-warning-bg: #fff8eb;
+    --xn-color-warning-border: #f0c06c;
+
+    --xn-color-danger: #b42318;
+    --xn-color-danger-bg: #fef2f2;
+    --xn-color-danger-border: #f2a29b;
+
+    --xn-color-info: #15549e;
+    --xn-color-info-bg: #eff6ff;
+    --xn-color-info-border: #9bc3f7;
+
+    --xn-focus-color: #1654c8;
+    --xn-focus-offset-color: #f8fafd;
+    --xn-focus-ring: 0 0 0 2px var(--xn-focus-offset-color), 0 0 0 4px var(--xn-focus-color);
+
+    --xn-shadow-xs: 0 1px 2px rgb(15 23 42 / 0.06);
+    --xn-shadow-sm: 0 2px 6px rgb(15 23 42 / 0.08);
+    --xn-shadow-md: 0 8px 24px rgb(15 23 42 / 0.1);
+    --xn-shadow-lg: 0 18px 40px rgb(15 23 42 / 0.14);
+    --xn-shadow-glow: 0 0 0 1px rgb(22 84 200 / 0.14), 0 6px 20px rgb(22 84 200 / 0.12);
+    --xn-shadow-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.85);
+  }
+  /* theme-block:app-light:end */
+
+  /* theme-block:app-dark-auto:start */
+  @media (prefers-color-scheme: dark) {
+    @scope (:root) to ([data-xn-theme="light"]) {
+      :scope:not([data-xn-theme="light"], [data-xn-surface="marketing"], [data-xn-treatment="marketing"]),
+      :where([data-xn-surface="marketing"], [data-xn-treatment="marketing"])
+        :where([data-xn-surface="app"], [data-xn-treatment="app"], [data-xn-surface="patterned"]):not(
+          [data-xn-surface="marketing"],
+          [data-xn-treatment="marketing"]
+        ) {
+        --xn-color-surface: #0b1121;
+        --xn-color-surface-subtle: #121a2f;
+        --xn-color-surface-raised: #18223d;
+        --xn-color-surface-glass: rgb(18 26 47 / 0.82);
+        --xn-color-surface-overlay: rgb(2 6 18 / 0.72);
+
+        --xn-color-text: #f0f6ff;
+        --xn-color-text-secondary: #c2d0ea;
+        --xn-color-text-muted: #8fa2c7;
+        --xn-color-text-inverse: #0b1121;
+
+        --xn-color-border: #263452;
+        --xn-color-border-subtle: #1c2740;
+        --xn-color-border-strong: #6b7fa8;
+
+        --xn-color-accent: #7cc4ff;
+        --xn-color-accent-hover: #a8daff;
+        --xn-color-accent-subtle: rgb(124 196 255 / 0.14);
+        --xn-color-accent-text: #07122b;
+        --xn-color-accent-secondary: #a58cff;
+
+        --xn-color-link: #8bcaff;
+        --xn-color-link-hover: #ccebff;
+        --xn-color-link-underline: rgb(139 202 255 / 0.42);
+        --xn-color-code-bg: rgb(139 202 255 / 0.12);
+        --xn-color-code-text: #ccebff;
+
+        --xn-color-success: #7be5b0;
+        --xn-color-success-bg: #0d2922;
+        --xn-color-success-border: #2a6e58;
+
+        --xn-color-warning: #ffcf8c;
+        --xn-color-warning-bg: #2e210e;
+        --xn-color-warning-border: #7a5724;
+
+        --xn-color-danger: #ffa8a8;
+        --xn-color-danger-bg: #33141c;
+        --xn-color-danger-border: #873847;
+
+        --xn-color-info: #99d4ff;
+        --xn-color-info-bg: #112447;
+        --xn-color-info-border: #325d99;
+
+        --xn-focus-color: #99d4ff;
+        --xn-focus-offset-color: #0b1121;
+        --xn-focus-ring: 0 0 0 2px var(--xn-focus-offset-color), 0 0 0 4px var(--xn-focus-color);
+
+        --xn-shadow-xs: 0 1px 2px rgb(2 4 14 / 0.35);
+        --xn-shadow-sm: 0 3px 10px rgb(2 4 14 / 0.42);
+        --xn-shadow-md: 0 10px 28px rgb(2 4 14 / 0.56);
+        --xn-shadow-lg: 0 20px 48px rgb(2 4 14 / 0.68);
+        --xn-shadow-glow: 0 0 0 1px rgb(153 212 255 / 0.16), 0 8px 24px rgb(56 144 255 / 0.2);
+        --xn-shadow-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12);
+      }
+    }
+  }
+  /* theme-block:app-dark-auto:end */
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --xn-duration-fast: 0ms;
+      --xn-duration-normal: 0ms;
+      --xn-duration-slow: 0ms;
+      --xn-duration-ambient: 0ms;
     }
   }
 }

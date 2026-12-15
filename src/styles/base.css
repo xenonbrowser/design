@@ -1,8 +1,17 @@
 @layer xenon.base {
   [data-xn-surface] {
     font-family: var(--xn-font-sans);
+    font-size: var(--xn-text-body);
+    line-height: var(--xn-leading-body);
     color: var(--xn-color-text);
     background-color: var(--xn-color-surface);
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  [data-xn-surface="app"] {
+    background-color: var(--xn-color-surface);
+    background-image: none;
   }
 
   [data-xn-surface="patterned"] {
@@ -11,16 +20,154 @@
     background-size: 24px 24px;
   }
 
+  [data-xn-surface="marketing"] {
+    background:
+      var(--xn-marketing-top-cap),
+      url("../assets/stars.svg") top center / var(--xn-marketing-stars-size) var(--xn-marketing-stars-size) repeat,
+      var(--xn-marketing-field);
+    background-color: var(--xn-color-surface);
+  }
+
+  [data-xn-surface="marketing"][data-xn-burst="subpage"] {
+    background:
+      var(--xn-marketing-top-cap),
+      url("../assets/warp.svg") right calc(var(--xn-marketing-burst-focus) - var(--xn-marketing-burst-reach) / 2) top
+        calc(10rem - var(--xn-marketing-burst-reach) / 2) / var(--xn-marketing-burst-reach) no-repeat,
+      url("../assets/stars.svg") top center / var(--xn-marketing-stars-size) var(--xn-marketing-stars-size) repeat,
+      var(--xn-marketing-field);
+    background-color: var(--xn-color-surface);
+  }
+
+  [data-xn-surface] [data-xn-font="display"],
+  [data-xn-surface="marketing"] :is(h1, h2, h3) {
+    font-family: var(--xn-font-display);
+    text-wrap: balance;
+  }
+
+  [data-xn-surface="marketing"] [data-xn-heading="hero"] {
+    font-weight: var(--xn-weight-regular);
+    font-size: var(--xn-text-display);
+    line-height: var(--xn-leading-tight);
+    letter-spacing: var(--xn-tracking-tighter);
+    background-image: var(--xn-marketing-heading-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(var(--xn-marketing-heading-shadow));
+  }
+
+  @media (forced-colors: active) {
+    [data-xn-surface="marketing"] [data-xn-heading="hero"] {
+      background-image: none;
+      color: CanvasText;
+      filter: none;
+    }
+  }
+
+  [data-xn-surface] a {
+    color: var(--xn-color-link);
+    text-underline-offset: 0.22em;
+    text-decoration-color: var(--xn-color-link-underline);
+    transition:
+      color var(--xn-duration-fast) var(--xn-ease-standard),
+      text-decoration-color var(--xn-duration-fast) var(--xn-ease-standard);
+  }
+
+  [data-xn-surface] a:hover {
+    color: var(--xn-color-link-hover);
+    text-decoration-color: currentColor;
+  }
+
+  [data-xn-surface] :not(pre) > code {
+    font-family: var(--xn-font-mono);
+    font-size: 0.9em;
+    padding: 0.1em 0.38em;
+    border-radius: var(--xn-radius-xs);
+    background-color: var(--xn-color-code-bg);
+    color: var(--xn-color-code-text);
+  }
+
   [data-xn-surface] :focus-visible {
     outline: 2px solid transparent;
-    outline-offset: 2px;
+    outline-offset: var(--xn-focus-offset);
     box-shadow: var(--xn-focus-ring);
+  }
+
+  /* Optional atmospheric warp stage foundation for marketing heroes. */
+  [data-xn-warp-stage] {
+    position: relative;
+    isolation: isolate;
+  }
+
+  [data-xn-warp-ring] {
+    position: absolute;
+    inset: 0;
+    z-index: var(--xn-z-behind);
+    pointer-events: none;
+    background-image: url("../assets/warp.svg");
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+    animation: xn-hyperdrive var(--xn-duration-ambient) linear infinite;
+  }
+
+  [data-xn-warp-glow] {
+    position: absolute;
+    inset: 14%;
+    z-index: var(--xn-z-behind);
+    border-radius: 50%;
+    pointer-events: none;
+    background: var(--xn-marketing-ambient-cyan);
+    animation: xn-glow-breathe 9s ease-in-out infinite alternate;
+  }
+
+  @keyframes xn-hyperdrive {
+    0% {
+      opacity: 0;
+      transform: scale(0.68);
+    }
+    20% {
+      opacity: 0.85;
+    }
+    76% {
+      opacity: 0.68;
+    }
+    100% {
+      opacity: 0;
+      transform: rotate(6deg) scale(1.42);
+    }
+  }
+
+  @keyframes xn-glow-breathe {
+    from {
+      opacity: 0.85;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1.06);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     [data-xn-surface],
-    [data-xn-surface] * {
+    [data-xn-surface] *,
+    [data-xn-surface] *::before,
+    [data-xn-surface] *::after,
+    [data-xn-warp-ring],
+    [data-xn-warp-glow] {
       scroll-behavior: auto;
+      animation: none;
+      transition: none;
+    }
+
+    [data-xn-warp-ring] {
+      opacity: 0.85;
+      transform: scale(1);
+    }
+
+    [data-xn-warp-ring="secondary"] {
+      display: none;
     }
   }
 }

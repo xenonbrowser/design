@@ -4,12 +4,87 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Xenon Design Static Fixture</title>
+    <link
+      rel="preload"
+      href="./vendor/xenon-design/assets/fonts/Unbounded.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="./vendor/xenon-design/styles/index.css" />
+    <style>
+      body {
+        margin: 0;
+      }
+      .fixture-band {
+        padding: var(--xn-space-12) var(--xn-space-6);
+      }
+      .fixture-inner {
+        max-width: var(--xn-container-max);
+        margin-inline: auto;
+      }
+      .fixture-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--xn-space-3);
+      }
+      .fixture-status {
+        margin-top: var(--xn-space-4);
+        padding: var(--xn-space-3) var(--xn-space-4);
+        border-radius: var(--xn-radius-sm);
+        border: 1px solid var(--xn-color-info-border);
+        background-color: var(--xn-color-info-bg);
+        color: var(--xn-color-info);
+      }
+    </style>
   </head>
   <body>
-    <main data-xn-surface="patterned">
-      <h1>Xenon Design</h1>
-      <p>Static HTML consumer fixture.</p>
+    <section class="fixture-band" data-xn-surface="marketing" data-xn-burst="subpage">
+      <div class="fixture-inner">
+        <div class="fixture-brand">
+          <img src="./vendor/xenon-design/assets/symbol.svg" alt="Xenon symbol" width="36" height="36" />
+          <span data-xn-font="display">Xenon</span>
+        </div>
+        <h1 data-xn-heading="hero">A cleaner web on iPhone, iPad, and Duo</h1>
+        <p style="color: var(--xn-color-text-secondary); max-width: var(--xn-measure-lead)">
+          Atmospheric marketing foundation using local <code>Unbounded.woff2</code>, <code>stars.svg</code>, and
+          <code>warp.svg</code>.
+        </p>
+        <p>
+          <a href="./nested/page/index.html">Open nested static route</a>
+          ·
+          <a href="./vendor/xenon-design/assets/fonts/Unbounded-LICENSE.txt">Unbounded OFL 1.1 notice</a>
+          ·
+          <a href="./vendor/xenon-design/NOTICE.md">Package notices</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="fixture-band" data-xn-surface="app" data-xn-theme="light">
+      <div class="fixture-inner">
+        <h2>Restrained Application (Light)</h2>
+        <p style="color: var(--xn-color-text-secondary)">
+          System body typography with crisp contrast and semantic role parity.
+        </p>
+        <div class="fixture-status" role="status">Offline local tokens active in light theme.</div>
+      </div>
+    </section>
+
+    <section class="fixture-band" data-xn-surface="app" data-xn-theme="dark">
+      <div class="fixture-inner">
+        <h2>Restrained Application (Dark)</h2>
+        <p style="color: var(--xn-color-text-secondary)">
+          Identical semantic token roles rendered in the dark application theme.
+        </p>
+        <div class="fixture-status" role="status">Offline local tokens active in dark theme.</div>
+      </div>
+    </section>
+
+    <main class="fixture-band" data-xn-surface="patterned">
+      <div class="fixture-inner">
+        <h2>Patterned Surface</h2>
+        <p>Static HTML consumer fixture preserving the geometric grid surface.</p>
+      </div>
     </main>
   </body>
 </html>
