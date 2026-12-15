@@ -6,6 +6,12 @@ export declare const THEMES: readonly ["light", "dark"];
 
 export declare const TREATMENTS: readonly ["app", "marketing"];
 
+export declare const DENSITIES: readonly ["comfortable", "compact"];
+
+export declare const STATUS_TONES: readonly ["info", "success", "warning", "error"];
+
+export declare const BUTTON_VARIANTS: readonly ["icon", "primary", "secondary", "ghost", "danger"];
+
 export declare const STYLE_EXPORTS: Readonly<{
   readonly default: "@xenonbrowser/design/styles";
   readonly index: "@xenonbrowser/design/styles/index.css";
@@ -13,6 +19,7 @@ export declare const STYLE_EXPORTS: Readonly<{
   readonly tokens: "@xenonbrowser/design/styles/tokens.css";
   readonly themes: "@xenonbrowser/design/styles/themes.css";
   readonly base: "@xenonbrowser/design/styles/base.css";
+  readonly controls: "@xenonbrowser/design/styles/controls.css";
 }>;
 
 export declare const ASSET_EXPORTS: Readonly<{

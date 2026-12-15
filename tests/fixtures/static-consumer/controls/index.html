@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Xenon Design Controls Static Fixture</title>
+    <link
+      rel="preload"
+      href="../vendor/xenon-design/assets/fonts/Unbounded.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="../vendor/xenon-design/styles/index.css" />
+    <style>
+      body {
+        margin: 0;
+      }
+
+      /* Verify coexistence with Xenon Sync's isolated recovery-kit print stylesheet. */
+      @media print {
+        body * {
+          visibility: hidden;
+        }
+        .recovery-kit-print,
+        .recovery-kit-print * {
+          visibility: visible;
+        }
+        .recovery-kit-print {
+          position: absolute;
+          inset-inline-start: 0;
+          inset-block-start: 0;
+          inline-size: 100%;
+          display: block !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a data-xn-skip-link href="#app-main">Skip to main content</a>
+
+    <!-- Marketing treatment (dark default): Browser header, navigation, support report form & footer -->
+    <section data-xn-surface="marketing" data-xn-burst="subpage">
+      <div data-xn-container>
+        <header data-xn-header>
+          <a data-xn-brand href="../index.html" aria-label="Xenon">
+            <img src="../vendor/xenon-design/assets/symbol.svg" alt="" width="32" height="32" />
+            <span>Xenon</span>
+          </a>
+          <nav data-xn-nav aria-label="Marketing site">
+            <a data-xn-link="nav" href="../index.html">Overview</a>
+            <a data-xn-link="nav" href="../nested/page/index.html">Changelog</a>
+            <a data-xn-link="nav" href="./index.html" aria-current="page">Support</a>
+          </nav>
+          <div data-xn-actions>
+            <a
+              data-xn-button="icon"
+              data-xn-tooltip="Join TestFlight"
+              data-xn-tooltip-align="end"
+              href="../nested/page/index.html"
+              aria-label="Join Xenon Browser on TestFlight"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" />
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+              </svg>
+            </a>
+          </div>
+        </header>
+
+        <section data-xn-section aria-labelledby="support-heading">
+          <div data-xn-section-header>
+            <h1 id="support-heading" data-xn-heading="hero">Send a report</h1>
+            <a data-xn-link="ghost" href="../nested/page/index.html">Browse FAQ</a>
+          </div>
+
+          <form data-xn-form novalidate>
+            <div data-xn-field-row>
+              <div data-xn-field>
+                <label data-xn-label for="report-kind">Type</label>
+                <select data-xn-select id="report-kind" name="kind">
+                  <option value="bug">Bug</option>
+                  <option value="broken-site">Broken site</option>
+                  <option value="feature">Feature request</option>
+                </select>
+              </div>
+              <div data-xn-field>
+                <label data-xn-label for="report-site"> Affected site <span data-xn-optional>(optional)</span> </label>
+                <input
+                  data-xn-input
+                  id="report-site"
+                  name="site"
+                  type="text"
+                  inputmode="url"
+                  autocomplete="off"
+                  placeholder="example.com"
+                />
+              </div>
+            </div>
+
+            <div data-xn-field>
+              <label data-xn-label for="report-title">Title</label>
+              <input
+                data-xn-input
+                id="report-title"
+                name="title"
+                type="text"
+                required
+                aria-invalid="true"
+                aria-describedby="report-title-hint report-title-error"
+                placeholder="Short summary"
+              />
+              <p data-xn-hint id="report-title-hint">Keep the summary under 120 characters.</p>
+              <p data-xn-field-error id="report-title-error" role="alert">Add a title before sending.</p>
+            </div>
+
+            <div data-xn-field>
+              <label data-xn-label for="report-details">Details</label>
+              <textarea
+                data-xn-textarea
+                id="report-details"
+                name="details"
+                rows="4"
+                required
+                placeholder="What happened and what you expected"
+              ></textarea>
+            </div>
+
+            <div data-xn-sr-only aria-hidden="true">
+              <label for="report-trap">Website</label>
+              <input id="report-trap" name="website" type="text" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <div data-xn-form-actions>
+              <button data-xn-button="primary" type="submit">Send report</button>
+              <button data-xn-button="secondary" type="button" disabled>Draft saved</button>
+              <button data-xn-button="ghost" type="button" aria-busy="true">
+                <span data-xn-spinner aria-hidden="true"></span>
+                <span>Checking status</span>
+              </button>
+              <p data-xn-status="inline" data-xn-tone="success" role="status" aria-live="polite">
+                Report sent. Reference a1b2c3d4.
+              </p>
+            </div>
+          </form>
+        </section>
+
+        <footer data-xn-footer>
+          <div data-xn-footer-grid>
+            <div>
+              <a data-xn-brand href="../index.html">Xenon Browser</a>
+              <p>Shared marketing footer using semantic tokens and logical spacing.</p>
+            </div>
+            <div data-xn-footer-cols>
+              <nav data-xn-footer-col aria-label="Product links">
+                <a data-xn-link="muted" href="../index.html">Home</a>
+                <a data-xn-link="muted" href="../nested/page/index.html">Nested route</a>
+              </nav>
+              <nav data-xn-footer-col aria-label="Legal notices">
+                <a data-xn-link="muted" href="../vendor/xenon-design/NOTICE.md">Package notices</a>
+                <a data-xn-link="muted" href="../vendor/xenon-design/assets/fonts/Unbounded-LICENSE.txt">
+                  Font license
+                </a>
+              </nav>
+            </div>
+          </div>
+          <div data-xn-footer-meta>
+            <span>Offline local build verified.</span>
+          </div>
+        </footer>
+      </div>
+    </section>
+
+    <!-- Application treatment (light theme): Sync shell, language selector, rows, filters, codes, toggles, dialogs -->
+    <div data-xn-surface="app" data-xn-theme="light" data-xn-shell>
+      <aside data-xn-sidebar>
+        <a data-xn-brand href="./index.html">
+          <img src="../vendor/xenon-design/assets/symbol.svg" alt="" width="24" height="24" />
+          <span>Xenon Sync</span>
+        </a>
+
+        <nav data-xn-nav="vertical" aria-label="Application navigation">
+          <a data-xn-link="nav" href="#vault-section" aria-current="page">Vault</a>
+          <a data-xn-link="nav" href="#devices-section">Devices</a>
+          <a data-xn-link="nav" href="#security-section">Security</a>
+        </nav>
+
+        <div data-xn-sidebar-footer>
+          <select data-xn-select="compact" aria-label="Interface language">
+            <option value="en" selected>English</option>
+            <option value="de">Deutsch</option>
+            <option value="ar">العربية</option>
+          </select>
+          <button
+            data-xn-button="icon"
+            data-xn-tone="ghost"
+            data-xn-tooltip="Sign out"
+            data-xn-tooltip-align="start"
+            type="button"
+            aria-label="Sign out"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </aside>
+
+      <main id="app-main" data-xn-main>
+        <section data-xn-section aria-labelledby="states-heading">
+          <div data-xn-section-header>
+            <h2 id="states-heading">Inline states</h2>
+          </div>
+          <div data-xn-status data-xn-tone="warning" role="alert">
+            Confirm your recovery code so you can restore your encrypted vault if you lose access.
+          </div>
+          <output data-xn-status data-xn-tone="info">
+            Registration is closed on this server. Sign in with an existing account.
+          </output>
+          <div data-xn-status data-xn-tone="success" role="status" aria-live="polite">
+            Password updated and synced across 2 active devices.
+          </div>
+          <div data-xn-status data-xn-tone="error" role="alert">
+            Wrong password. Unlock failed and the vault remains locked.
+          </div>
+          <div data-xn-loading aria-busy="true" role="status">
+            <span data-xn-spinner aria-hidden="true"></span>
+            <span>Decrypting bookmarks and open tabs</span>
+          </div>
+        </section>
+
+        <section id="vault-section" data-xn-section aria-labelledby="vault-heading">
+          <div data-xn-section-header>
+            <h2 id="vault-heading">Vault</h2>
+            <div data-xn-actions>
+              <button data-xn-button="icon" data-xn-tooltip="Refresh vault" type="button" aria-label="Refresh vault">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                data-xn-button="icon"
+                data-xn-tooltip="Pin sidebar"
+                type="button"
+                aria-label="Pin sidebar"
+                aria-pressed="true"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 17v5M9 3h6l-1 7 3 3H7l3-3-1-7Z" fill="none" stroke="currentColor" stroke-width="1.8" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div data-xn-filter-bar>
+            <button
+              data-xn-button="icon"
+              data-xn-size="sm"
+              data-xn-tooltip="Filter items"
+              data-xn-tooltip-align="start"
+              type="button"
+              aria-label="Filter items"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-controls="vault-filter-panel"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M4 6h16M7 12h10M10 18h4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+
+            <ul data-xn-filter-chips aria-label="Active filters">
+              <li data-xn-chip>
+                <span>Device: MacBook Pro</span>
+                <button data-xn-chip-remove type="button" aria-label="Remove Device: MacBook Pro filter">×</button>
+              </li>
+            </ul>
+
+            <div id="vault-filter-panel" data-xn-filter-panel data-xn-open="false" hidden>
+              <div data-xn-field>
+                <label data-xn-label for="vault-search">Search vault</label>
+                <input data-xn-input id="vault-search" type="search" placeholder="Filter by title or address" />
+              </div>
+              <div data-xn-field>
+                <label data-xn-label for="vault-device-filter">Device</label>
+                <select data-xn-select id="vault-device-filter">
+                  <option value="">All devices</option>
+                  <option value="macbook" selected>MacBook Pro</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div data-xn-tabs role="tablist" aria-label="Vault collections">
+            <button
+              data-xn-tab
+              id="tab-bookmarks"
+              role="tab"
+              type="button"
+              aria-selected="true"
+              aria-controls="panel-bookmarks"
+            >
+              Bookmarks
+            </button>
+            <button
+              data-xn-tab
+              id="tab-history"
+              role="tab"
+              type="button"
+              aria-selected="false"
+              aria-controls="panel-history"
+            >
+              History
+            </button>
+          </div>
+
+          <div data-xn-tabpanel id="panel-bookmarks" role="tabpanel" aria-labelledby="tab-bookmarks">
+            <ul data-xn-list>
+              <li>
+                <button data-xn-row-toggle type="button" aria-expanded="true">
+                  <span data-xn-chevron aria-hidden="true">▸</span>
+                  <span>Reading List</span>
+                  <span data-xn-badge>2</span>
+                </button>
+              </li>
+              <li data-xn-row="interactive">
+                <div data-xn-row-main>
+                  <a data-xn-link href="../index.html" data-xn-row-title>Xenon Design Foundations</a>
+                  <span data-xn-row-meta="ltr">xenonbrowser.com/design</span>
+                </div>
+                <div data-xn-row-actions>
+                  <span data-xn-badge data-xn-tone="info">Synced</span>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div data-xn-tabpanel id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+            <div data-xn-empty>
+              <p>No browsing history matches the active filters.</p>
+              <button
+                data-xn-button="icon"
+                data-xn-tone="primary"
+                data-xn-tooltip="Clear filters"
+                type="button"
+                aria-label="Clear filters"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M6 6l12 12M18 6 6 18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section id="devices-section" data-xn-section aria-labelledby="devices-heading">
+          <div data-xn-section-header>
+            <h2 id="devices-heading">Devices</h2>
+          </div>
+          <div data-xn-table-wrap>
+            <table data-xn-table>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Platform</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span data-xn-sr-only>Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>MacBook Pro</td>
+                  <td>macOS</td>
+                  <td><span data-xn-badge data-xn-tone="success">Active</span></td>
+                  <td>
+                    <button
+                      data-xn-button="icon"
+                      data-xn-size="sm"
+                      data-xn-tone="danger"
+                      data-xn-tooltip="Revoke device"
+                      type="button"
+                      aria-label="Revoke MacBook Pro"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="security-section" data-xn-section aria-labelledby="security-heading">
+          <div data-xn-section-header>
+            <h2 id="security-heading">Authentication &amp; verification</h2>
+          </div>
+
+          <code data-xn-code-block>ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6789</code>
+
+          <div data-xn-field>
+            <label data-xn-label for="recovery-confirm">Confirm recovery code</label>
+            <input
+              data-xn-code-input
+              data-xn-state="valid"
+              id="recovery-confirm"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              value="ABCD-EFGH-JKLM-NPQR"
+            />
+          </div>
+
+          <fieldset data-xn-code-group>
+            <legend data-xn-label>Device verification code</legend>
+            <input
+              data-xn-code-slot
+              type="text"
+              inputmode="numeric"
+              maxlength="1"
+              aria-label="Digit 1 of 6"
+              value="4"
+            />
+            <input
+              data-xn-code-slot
+              type="text"
+              inputmode="numeric"
+              maxlength="1"
+              aria-label="Digit 2 of 6"
+              value="8"
+            />
+            <input
+              data-xn-code-slot
+              type="text"
+              inputmode="numeric"
+              maxlength="1"
+              aria-label="Digit 3 of 6"
+              value="2"
+            />
+            <input
+              data-xn-code-slot
+              type="text"
+              inputmode="numeric"
+              maxlength="1"
+              aria-label="Digit 4 of 6"
+              value="9"
+            />
+            <input
+              data-xn-code-slot
+              type="text"
+              inputmode="numeric"
+              maxlength="1"
+              aria-label="Digit 5 of 6"
+              value="1"
+            />
+            <input
+              data-xn-code-slot
+              type="text"
+              inputmode="numeric"
+              maxlength="1"
+              aria-label="Digit 6 of 6"
+              value="6"
+            />
+          </fieldset>
+
+          <label data-xn-check for="understood-recovery">
+            <input type="checkbox" id="understood-recovery" checked />
+            <span>I saved my recovery code offline.</span>
+          </label>
+
+          <fieldset data-xn-field>
+            <legend data-xn-label>Sync cadence</legend>
+            <label data-xn-check for="cadence-auto">
+              <input type="radio" id="cadence-auto" name="cadence" value="auto" checked />
+              <span>Automatic</span>
+            </label>
+            <label data-xn-check for="cadence-manual">
+              <input type="radio" id="cadence-manual" name="cadence" value="manual" />
+              <span>Manual only</span>
+            </label>
+          </fieldset>
+
+          <label data-xn-switch-row for="auto-lock-switch">
+            <span>Auto-lock vault after 15 minutes</span>
+            <input data-xn-switch type="checkbox" role="switch" id="auto-lock-switch" checked />
+          </label>
+
+          <dialog data-xn-dialog id="revoke-dialog" aria-labelledby="revoke-dialog-title">
+            <div data-xn-dialog-header>
+              <h3 data-xn-dialog-title id="revoke-dialog-title">Revoke MacBook Pro?</h3>
+              <button
+                data-xn-button="icon"
+                data-xn-size="sm"
+                data-xn-tone="ghost"
+                data-xn-tooltip="Close dialog"
+                data-xn-tooltip-align="end"
+                type="button"
+                aria-label="Close dialog"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M6 6l12 12M18 6 6 18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div data-xn-dialog-body>
+              <p>Revoking removes this device's sync session immediately. Local browser data stays intact.</p>
+            </div>
+            <div data-xn-dialog-actions>
+              <button data-xn-button="secondary" type="button">Cancel</button>
+              <button data-xn-button="danger" type="button">Revoke device</button>
+            </div>
+          </dialog>
+
+          <section class="recovery-kit-print" style="display: none" aria-hidden="true">
+            <h1>Xenon Sync Recovery Kit</h1>
+            <p>ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6789</p>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <!-- Compact dark application surface -->
+    <section data-xn-surface="app" data-xn-theme="dark" data-xn-density="compact">
+      <div data-xn-container>
+        <div data-xn-section>
+          <div data-xn-section-header>
+            <h2>Compact Dark Controls</h2>
+          </div>
+          <div data-xn-list>
+            <div data-xn-row="interactive">
+              <div data-xn-row-main>
+                <span data-xn-row-title>iPhone Duo</span>
+                <span data-xn-row-meta>Last synced 2 minutes ago</span>
+              </div>
+              <div data-xn-row-actions>
+                <span data-xn-badge data-xn-tone="success">Active</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RTL application surface (Arabic layout verification) -->
+    <section dir="rtl" lang="ar" data-xn-surface="app" data-xn-theme="light">
+      <div data-xn-container>
+        <div data-xn-section>
+          <div data-xn-section-header>
+            <h2>التحقق من الاتجاه من اليمين إلى اليسار</h2>
+          </div>
+          <code data-xn-code-block>ABCD-EFGH-JKLM-NPQR</code>
+          <label data-xn-switch-row for="rtl-auto-lock">
+            <span>قفل الخزينة تلقائياً</span>
+            <input data-xn-switch type="checkbox" role="switch" id="rtl-auto-lock" checked />
+          </label>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

@@ -1,0 +1,45 @@
+/* Simulated Tailwind v4 Preflight layer ordering + Sync recovery-kit print stylesheet. */
+@layer base, xenon.tokens, xenon.base, xenon.controls, utilities;
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    background-color: transparent;
+  }
+
+  ol,
+  ul {
+    list-style: none;
+  }
+}
+
+/* The recovery kit prints alone: everything else on the page is hidden. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .recovery-kit-print,
+  .recovery-kit-print * {
+    visibility: visible;
+  }
+  .recovery-kit-print {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0;
+    inline-size: 100%;
+    display: block !important;
+  }
+}
