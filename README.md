@@ -49,12 +49,14 @@ Alternatively, a consumer can install the reproducible release archive (`xenonbr
 
 ### Vite or bundler consumer
 
-Import the stylesheet in your application entry point and apply the scoped surface attribute. When redistributing the bundled `Unbounded.woff2` font, also emit `@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt` and `@xenonbrowser/design/NOTICE.md` into your build output:
+Import the stylesheet in your application entry point and apply the scoped surface attribute. When redistributing the bundled `Unbounded.woff2` font, reference `@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt?url` and `@xenonbrowser/design/NOTICE.md?url` (or copy both files into your build output) so tree-shaking does not strip them:
 
 ```ts
 import "@xenonbrowser/design/styles/index.css";
 import unboundedLicenseUrl from "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt?url";
 import noticeUrl from "@xenonbrowser/design/NOTICE.md?url";
+
+export const DESIGN_NOTICES = { unboundedLicenseUrl, noticeUrl } as const;
 ```
 
 ```html

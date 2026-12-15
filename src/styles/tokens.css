@@ -1,7 +1,5 @@
 @layer xenon.tokens {
   :root {
-    color-scheme: light dark;
-
     /* Brand reference primitives extracted from Xenon Browser's visual identity.
        Prefer semantic --xn-color-* tokens in components and layouts. */
     --xn-brand-indigo-950: #0b143b;
@@ -151,9 +149,8 @@
   /* theme-block:app-light:start */
   :root,
   [data-xn-theme="light"],
-  [data-xn-surface="app"],
-  [data-xn-treatment="app"],
-  [data-xn-surface="patterned"] {
+  :where([data-xn-surface="marketing"], [data-xn-treatment="marketing"])
+    :where([data-xn-surface="app"], [data-xn-treatment="app"], [data-xn-surface="patterned"]) {
     --xn-color-surface: #f8fafd;
     --xn-color-surface-subtle: #eef3fa;
     --xn-color-surface-raised: #ffffff;
@@ -212,70 +209,67 @@
 
   /* theme-block:app-dark-auto:start */
   @media (prefers-color-scheme: dark) {
-    :root:not([data-xn-theme="light"], [data-xn-surface="marketing"], [data-xn-treatment="marketing"]),
-    :root:not([data-xn-theme="light"])
-      [data-xn-surface="app"]:not([data-xn-theme="light"], [data-xn-theme="light"] *, [data-xn-treatment="marketing"]),
-    :root:not([data-xn-theme="light"])
-      [data-xn-treatment="app"]:not([data-xn-theme="light"], [data-xn-theme="light"] *, [data-xn-surface="marketing"]),
-    :root:not([data-xn-theme="light"])
-      [data-xn-surface="patterned"]:not(
-        [data-xn-theme="light"],
-        [data-xn-theme="light"] *,
-        [data-xn-treatment="marketing"]
-      ) {
-      --xn-color-surface: #0b1121;
-      --xn-color-surface-subtle: #121a2f;
-      --xn-color-surface-raised: #18223d;
-      --xn-color-surface-glass: rgb(18 26 47 / 0.82);
-      --xn-color-surface-overlay: rgb(2 6 18 / 0.72);
+    @scope (:root) to ([data-xn-theme="light"]) {
+      :scope:not([data-xn-theme="light"], [data-xn-surface="marketing"], [data-xn-treatment="marketing"]),
+      :where([data-xn-surface="marketing"], [data-xn-treatment="marketing"])
+        :where([data-xn-surface="app"], [data-xn-treatment="app"], [data-xn-surface="patterned"]):not(
+          [data-xn-surface="marketing"],
+          [data-xn-treatment="marketing"]
+        ) {
+        --xn-color-surface: #0b1121;
+        --xn-color-surface-subtle: #121a2f;
+        --xn-color-surface-raised: #18223d;
+        --xn-color-surface-glass: rgb(18 26 47 / 0.82);
+        --xn-color-surface-overlay: rgb(2 6 18 / 0.72);
 
-      --xn-color-text: #f0f6ff;
-      --xn-color-text-secondary: #c2d0ea;
-      --xn-color-text-muted: #8fa2c7;
-      --xn-color-text-inverse: #0b1121;
+        --xn-color-text: #f0f6ff;
+        --xn-color-text-secondary: #c2d0ea;
+        --xn-color-text-muted: #8fa2c7;
+        --xn-color-text-inverse: #0b1121;
 
-      --xn-color-border: #263452;
-      --xn-color-border-subtle: #1c2740;
-      --xn-color-border-strong: #6b7fa8;
+        --xn-color-border: #263452;
+        --xn-color-border-subtle: #1c2740;
+        --xn-color-border-strong: #6b7fa8;
 
-      --xn-color-accent: #7cc4ff;
-      --xn-color-accent-hover: #a8daff;
-      --xn-color-accent-subtle: rgb(124 196 255 / 0.14);
-      --xn-color-accent-text: #07122b;
-      --xn-color-accent-secondary: #a58cff;
+        --xn-color-accent: #7cc4ff;
+        --xn-color-accent-hover: #a8daff;
+        --xn-color-accent-subtle: rgb(124 196 255 / 0.14);
+        --xn-color-accent-text: #07122b;
+        --xn-color-accent-secondary: #a58cff;
 
-      --xn-color-link: #8bcaff;
-      --xn-color-link-hover: #ccebff;
-      --xn-color-link-underline: rgb(139 202 255 / 0.42);
-      --xn-color-code-bg: rgb(139 202 255 / 0.12);
-      --xn-color-code-text: #ccebff;
+        --xn-color-link: #8bcaff;
+        --xn-color-link-hover: #ccebff;
+        --xn-color-link-underline: rgb(139 202 255 / 0.42);
+        --xn-color-code-bg: rgb(139 202 255 / 0.12);
+        --xn-color-code-text: #ccebff;
 
-      --xn-color-success: #7be5b0;
-      --xn-color-success-bg: #0d2922;
-      --xn-color-success-border: #2a6e58;
+        --xn-color-success: #7be5b0;
+        --xn-color-success-bg: #0d2922;
+        --xn-color-success-border: #2a6e58;
 
-      --xn-color-warning: #ffcf8c;
-      --xn-color-warning-bg: #2e210e;
-      --xn-color-warning-border: #7a5724;
+        --xn-color-warning: #ffcf8c;
+        --xn-color-warning-bg: #2e210e;
+        --xn-color-warning-border: #7a5724;
 
-      --xn-color-danger: #ffa8a8;
-      --xn-color-danger-bg: #33141c;
-      --xn-color-danger-border: #873847;
+        --xn-color-danger: #ffa8a8;
+        --xn-color-danger-bg: #33141c;
+        --xn-color-danger-border: #873847;
 
-      --xn-color-info: #99d4ff;
-      --xn-color-info-bg: #112447;
-      --xn-color-info-border: #325d99;
+        --xn-color-info: #99d4ff;
+        --xn-color-info-bg: #112447;
+        --xn-color-info-border: #325d99;
 
-      --xn-focus-color: #99d4ff;
-      --xn-focus-offset-color: #0b1121;
-      --xn-focus-ring: 0 0 0 2px var(--xn-focus-offset-color), 0 0 0 4px var(--xn-focus-color);
+        --xn-focus-color: #99d4ff;
+        --xn-focus-offset-color: #0b1121;
+        --xn-focus-ring: 0 0 0 2px var(--xn-focus-offset-color), 0 0 0 4px var(--xn-focus-color);
 
-      --xn-shadow-xs: 0 1px 2px rgb(2 4 14 / 0.35);
-      --xn-shadow-sm: 0 3px 10px rgb(2 4 14 / 0.42);
-      --xn-shadow-md: 0 10px 28px rgb(2 4 14 / 0.56);
-      --xn-shadow-lg: 0 20px 48px rgb(2 4 14 / 0.68);
-      --xn-shadow-glow: 0 0 0 1px rgb(153 212 255 / 0.16), 0 8px 24px rgb(56 144 255 / 0.2);
-      --xn-shadow-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12);
+        --xn-shadow-xs: 0 1px 2px rgb(2 4 14 / 0.35);
+        --xn-shadow-sm: 0 3px 10px rgb(2 4 14 / 0.42);
+        --xn-shadow-md: 0 10px 28px rgb(2 4 14 / 0.56);
+        --xn-shadow-lg: 0 20px 48px rgb(2 4 14 / 0.68);
+        --xn-shadow-glow: 0 0 0 1px rgb(153 212 255 / 0.16), 0 8px 24px rgb(56 144 255 / 0.2);
+        --xn-shadow-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12);
+      }
     }
   }
   /* theme-block:app-dark-auto:end */

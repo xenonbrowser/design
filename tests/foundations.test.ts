@@ -250,12 +250,18 @@ describe("@xenonbrowser/design foundations, assets, themes, and tokens", () => {
 
     expect(blocks.appLight).toContain(":root");
     expect(blocks.appDarkAuto).toContain("prefers-color-scheme: dark");
+    expect(blocks.appDarkAuto).toContain('@scope (:root) to ([data-xn-theme="light"])');
     expect(blocks.appDarkAuto).toContain('[data-xn-surface="marketing"]');
     expect(blocks.appDarkAuto).toContain('[data-xn-treatment="marketing"]');
-    expect(blocks.appDark).toContain('[data-xn-theme="dark"]');
-    expect(blocks.appDark).toContain('[data-xn-theme="dark"] [data-xn-theme="light"] *');
+    expect(blocks.appDark).toContain('@scope ([data-xn-theme="dark"]) to ([data-xn-theme="light"])');
     expect(blocks.marketingDark).toContain('[data-xn-surface="marketing"]');
-    expect(blocks.marketingLight).toContain('[data-xn-theme="light"][data-xn-surface="marketing"]');
+    expect(blocks.marketingLight).toContain('@scope ([data-xn-theme="light"]) to ([data-xn-theme="dark"])');
+    expect(blocks.marketingLight).toContain(':scope[data-xn-surface="marketing"]');
+
+    // Native color-scheme changes stay scoped to opted-in surfaces/treatments/themes, never :root.
+    const rootBlock = stripCssComments(tokensCss).match(/:root\s*\{([^}]+)\}/u)?.[1] ?? "";
+    expect(rootBlock).not.toContain("color-scheme:");
+    expect(themesCss).toContain("[data-xn-surface],\n  [data-xn-treatment] {\n    color-scheme: light dark;");
 
     const parsedBlocks = {
       appLight: extractCustomProperties(blocks.appLight),
