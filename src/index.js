@@ -1,5 +1,7 @@
 export const PACKAGE_NAME = "@xenonbrowser/design";
 
+export const PACKAGE_REPOSITORY = "xenonbrowser/design";
+
 export const CSS_LAYERS = Object.freeze(["xenon.tokens", "xenon.base", "xenon.controls"]);
 
 export const THEMES = Object.freeze(["light", "dark"]);
@@ -31,9 +33,16 @@ export const ASSET_EXPORTS = Object.freeze({
   unboundedLicense: "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt",
 });
 
+export const CHECK_EXPORTS = Object.freeze({
+  default: "@xenonbrowser/design/check",
+  updateProposal: "@xenonbrowser/design/check/update-proposal",
+  cli: "@xenonbrowser/design/check/cli",
+});
+
 export const EXPORTS = Object.freeze({
   packageJson: "@xenonbrowser/design/package.json",
   notice: "@xenonbrowser/design/NOTICE.md",
   styles: STYLE_EXPORTS,
   assets: ASSET_EXPORTS,
+  check: CHECK_EXPORTS,
 });

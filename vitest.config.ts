@@ -5,5 +5,6 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     exclude: ["tests/fixtures/**"],
     environment: "node",
+    testTimeout: 25_000,
   },
 });

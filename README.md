@@ -8,7 +8,10 @@ Each consumer bundles its own pinned copy so public sites, self-hosted dashboard
 
 | Export | Target | Purpose |
 | --- | --- | --- |
-| `@xenonbrowser/design` | `src/index.js` / `src/index.d.ts` | Pure-ESM metadata constants (`PACKAGE_NAME`, `CSS_LAYERS`, `THEMES`, `TREATMENTS`, `DENSITIES`, `STATUS_TONES`, `BUTTON_VARIANTS`, `STYLE_EXPORTS`, `ASSET_EXPORTS`, `EXPORTS`). |
+| `@xenonbrowser/design` | `src/index.js` / `src/index.d.ts` | Pure-ESM metadata constants (`PACKAGE_NAME`, `PACKAGE_REPOSITORY`, `CSS_LAYERS`, `THEMES`, `TREATMENTS`, `DENSITIES`, `STATUS_TONES`, `BUTTON_VARIANTS`, `STYLE_EXPORTS`, `ASSET_EXPORTS`, `CHECK_EXPORTS`, `EXPORTS`). |
+| `@xenonbrowser/design/check` | `src/check/index.js` / `src/check/index.d.ts` | Reusable visual, accessibility, asset-drift, and update-proposal check harness with zero runtime dependencies. |
+| `@xenonbrowser/design/check/update-proposal` | `src/check/update-proposal.js` / `.d.ts` | Offline update-proposal validator (`validateUpdateProposal`, `selectNextDesignRelease`) shared by Browser and Sync. |
+| `@xenonbrowser/design/check/cli` | `src/check/cli.js` / `.d.ts` | Reusable CLI for `check`, `update-baselines --reason`, and `validate-proposal`. |
 | `@xenonbrowser/design/styles` | `src/styles/index.css` | Default CSS entry point declaring cascade layers and importing fonts, tokens, themes, base, and control styles. |
 | `@xenonbrowser/design/styles/index.css` | `src/styles/index.css` | Explicit `.css` path for bundlers and static build pipelines. |
 | `@xenonbrowser/design/styles/fonts.css` | `src/styles/fonts.css` | Local `@font-face` declaration for the bundled `Unbounded` display font. |
@@ -78,6 +81,7 @@ Local consumer fixtures in `tests/fixtures/` exercise both static and Vite build
 
 - **Foundations, roles, and overrides:** See [docs/foundations.md](docs/foundations.md) for theme/treatment usage, semantic token roles, override patterns, and visual comparison notes.
 - **Controls and state contracts:** See [docs/controls.md](docs/controls.md) for accessible controls, navigation, filters, dialogs, RTL, Tailwind/print compatibility, and extension points.
+- **Drift, visual, accessibility, and update checks:** See [docs/drift-checks.md](docs/drift-checks.md) for the reusable checker config contract, desktop/phone/iPhone Duo viewport matrix, documented exceptions, review artifacts, baseline approval/rollback, and shared update-proposal validation helper.
 - **Compatibility and releases:** See [docs/releases.md](docs/releases.md) for the versioning contract, archive verification, and owner-dispatched tag-last release workflow.
 - **Rollback:** Consumers update and roll back independently by reverting the `@xenonbrowser/design` version, 40-character commit SHA, or archive URL in `package.json`, regenerating `pnpm-lock.yaml`, and re-running consumer checks.
 - **Notices:** See [NOTICE.md](NOTICE.md) for asset provenance and redistribution terms. Every packaged archive ships `NOTICE.md`.

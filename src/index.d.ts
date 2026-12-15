@@ -1,5 +1,7 @@
 export declare const PACKAGE_NAME = "@xenonbrowser/design";
 
+export declare const PACKAGE_REPOSITORY = "xenonbrowser/design";
+
 export declare const CSS_LAYERS: readonly ["xenon.tokens", "xenon.base", "xenon.controls"];
 
 export declare const THEMES: readonly ["light", "dark"];
@@ -31,9 +33,16 @@ export declare const ASSET_EXPORTS: Readonly<{
   readonly unboundedLicense: "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt";
 }>;
 
+export declare const CHECK_EXPORTS: Readonly<{
+  readonly default: "@xenonbrowser/design/check";
+  readonly updateProposal: "@xenonbrowser/design/check/update-proposal";
+  readonly cli: "@xenonbrowser/design/check/cli";
+}>;
+
 export declare const EXPORTS: Readonly<{
   readonly packageJson: "@xenonbrowser/design/package.json";
   readonly notice: "@xenonbrowser/design/NOTICE.md";
   readonly styles: typeof STYLE_EXPORTS;
   readonly assets: typeof ASSET_EXPORTS;
+  readonly check: typeof CHECK_EXPORTS;
 }>;

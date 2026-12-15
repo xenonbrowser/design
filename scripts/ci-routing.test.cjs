@@ -21,12 +21,13 @@ test("package source, notices, and design tests only run the design suite", () =
   }
 });
 
-test("packaging and design runner scripts run both design and tooling suites", () => {
+test("packaging, baseline, and design runner scripts run both design and tooling suites", () => {
   for (const path of [
     "scripts/pack-package.mjs",
     "scripts/publish-npm.mjs",
     "scripts/verify-package-archive.mjs",
     "scripts/test-design.mjs",
+    "scripts/update-baselines.mjs",
   ]) {
     assert.deepEqual(suites(path), ["design", "tooling"], path);
   }

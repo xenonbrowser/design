@@ -38,6 +38,10 @@
     background-color: var(--xn-color-surface);
   }
 
+  [data-xn-surface] :is(h1, h2, h3, h4) {
+    overflow-wrap: anywhere;
+  }
+
   [data-xn-surface] [data-xn-font="display"],
   [data-xn-surface="marketing"] :is(h1, h2, h3) {
     font-family: var(--xn-font-display);
@@ -85,6 +89,7 @@
     border-radius: var(--xn-radius-xs);
     background-color: var(--xn-color-code-bg);
     color: var(--xn-color-code-text);
+    overflow-wrap: anywhere;
   }
 
   [data-xn-surface] :focus-visible {

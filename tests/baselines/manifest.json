@@ -1,0 +1,193 @@
+{
+  "contractVersion": 1,
+  "packageName": "@xenonbrowser/design",
+  "packageVersion": "0.1.0",
+  "platforms": {
+    "darwin": {
+      "browserName": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "pinnedPlaywrightVersion": "1.64.1",
+      "pinnedChromiumRevision": "1248",
+      "approvalReason": "Initial XDES-5 visual baselines for marketing and app fixtures across desktop, phone, and iPhone Duo viewports",
+      "snapshots": {
+        "react-controls-desktop-light": {
+          "file": "png/darwin/react-controls-desktop-light.png",
+          "sha256": "91b35cab281daa49ac5cfe4666dd6ca996f5d0014417c8f0de5054db9fbfa7e2",
+          "targetId": "react-vite-controls",
+          "viewport": "desktop",
+          "mode": "light"
+        },
+        "react-controls-duo-unfolded-portrait": {
+          "file": "png/darwin/react-controls-duo-unfolded-portrait.png",
+          "sha256": "168d30f97ba26659c21b1193601e368a74832a6007c92cc07b7037ac61c327b2",
+          "targetId": "react-vite-controls",
+          "viewport": "duo-unfolded-portrait",
+          "mode": "rtl"
+        },
+        "react-controls-phone-compact": {
+          "file": "png/darwin/react-controls-phone-compact.png",
+          "sha256": "2ddbcec72c5c38b0c36412c0a67b12f88720d1e223f895fd61c4620ea91a4ea2",
+          "targetId": "react-vite-controls",
+          "viewport": "phone-compact-portrait",
+          "mode": "large-text"
+        },
+        "static-controls-desktop-light": {
+          "file": "png/darwin/static-controls-desktop-light.png",
+          "sha256": "9c90154c72a7149d003c083eac2d45af906c26f3bbfd780c177ace8676975c60",
+          "targetId": "static-controls",
+          "viewport": "desktop",
+          "mode": "light"
+        },
+        "static-controls-desktop-rtl": {
+          "file": "png/darwin/static-controls-desktop-rtl.png",
+          "sha256": "b8953ef8a7ff14f1790119e5ccd673f87c01ede7f596ff924ac7db7cea5eb8d9",
+          "targetId": "static-controls",
+          "viewport": "desktop",
+          "mode": "rtl"
+        },
+        "static-controls-duo-cover-landscape": {
+          "file": "png/darwin/static-controls-duo-cover-landscape.png",
+          "sha256": "71576fd1f7f3c1b15c62cd72bfa7dbac629830a40e4f6a208009140fcef683ae",
+          "targetId": "static-controls",
+          "viewport": "duo-cover-landscape",
+          "mode": "light"
+        },
+        "static-controls-duo-unfolded-portrait": {
+          "file": "png/darwin/static-controls-duo-unfolded-portrait.png",
+          "sha256": "821df8776b857fbd820d83eabbd000ebf769fe26b6d720b7eb1d5a7185d91948",
+          "targetId": "static-controls",
+          "viewport": "duo-unfolded-portrait",
+          "mode": "dark"
+        },
+        "static-controls-phone-landscape": {
+          "file": "png/darwin/static-controls-phone-landscape.png",
+          "sha256": "19ab0813a6271e98253821f8037a3da1749c5e5d84e6c0e3fc80d3ff6b780aee",
+          "targetId": "static-controls",
+          "viewport": "phone-landscape",
+          "mode": "dark"
+        },
+        "static-marketing-desktop-dark": {
+          "file": "png/darwin/static-marketing-desktop-dark.png",
+          "sha256": "13204fc04cfab103bf4daa2ccb9495f02fa0caf7b4b2aa858731cf1b05fc3119",
+          "targetId": "static-marketing",
+          "viewport": "desktop",
+          "mode": "dark"
+        },
+        "static-marketing-duo-cover-portrait": {
+          "file": "png/darwin/static-marketing-duo-cover-portrait.png",
+          "sha256": "39d06719dd9b5e9dde2c80fb5807d1ff4570905037ba0a89656b2f3b39f54538",
+          "targetId": "static-marketing",
+          "viewport": "duo-cover-portrait",
+          "mode": "dark"
+        },
+        "static-marketing-duo-unfolded-landscape": {
+          "file": "png/darwin/static-marketing-duo-unfolded-landscape.png",
+          "sha256": "f59613fed52c30222b5aa98e1f7e06e05a37f143cb41c4557604444a10f20502",
+          "targetId": "static-marketing",
+          "viewport": "duo-unfolded-landscape",
+          "mode": "dark"
+        },
+        "static-marketing-phone-portrait": {
+          "file": "png/darwin/static-marketing-phone-portrait.png",
+          "sha256": "5338105088395add88fe9cc7d4e6963c30fe9ea30f00eecc31faffe248785b71",
+          "targetId": "static-marketing",
+          "viewport": "phone-portrait",
+          "mode": "dark"
+        }
+      }
+    },
+    "linux": {
+      "browserName": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "pinnedPlaywrightVersion": "1.64.1",
+      "pinnedChromiumRevision": "1248",
+      "approvalReason": "Initial XDES-5 visual baselines for marketing and app fixtures across desktop, phone, and iPhone Duo viewports",
+      "snapshots": {
+        "react-controls-desktop-light": {
+          "file": "png/linux/react-controls-desktop-light.png",
+          "sha256": "7b5771d0f4c99602ce1c61d2c173f5c98c02c9ee41d0e3bc3dced8e39cb9772b",
+          "targetId": "react-vite-controls",
+          "viewport": "desktop",
+          "mode": "light"
+        },
+        "react-controls-duo-unfolded-portrait": {
+          "file": "png/linux/react-controls-duo-unfolded-portrait.png",
+          "sha256": "e5a54c453026d794b70da124bc1bac6b123f2a3aded2feae7da551e6e73dbafb",
+          "targetId": "react-vite-controls",
+          "viewport": "duo-unfolded-portrait",
+          "mode": "rtl"
+        },
+        "react-controls-phone-compact": {
+          "file": "png/linux/react-controls-phone-compact.png",
+          "sha256": "186d8ad8ba10b17ddddf4d161e8780051f7a8e3679809fd94754af2d17ced620",
+          "targetId": "react-vite-controls",
+          "viewport": "phone-compact-portrait",
+          "mode": "large-text"
+        },
+        "static-controls-desktop-light": {
+          "file": "png/linux/static-controls-desktop-light.png",
+          "sha256": "9272151d616b62f8b937e03c1b9cea4cbc862ba8ac1263c7b649f135c909082e",
+          "targetId": "static-controls",
+          "viewport": "desktop",
+          "mode": "light"
+        },
+        "static-controls-desktop-rtl": {
+          "file": "png/linux/static-controls-desktop-rtl.png",
+          "sha256": "16b968bca6f932a550c55306c0d1e52614d9d2bfcb7747842c81f02f44f1bd36",
+          "targetId": "static-controls",
+          "viewport": "desktop",
+          "mode": "rtl"
+        },
+        "static-controls-duo-cover-landscape": {
+          "file": "png/linux/static-controls-duo-cover-landscape.png",
+          "sha256": "16d40106c2dc8bdbc00c10b5cb6a9af5c6be979b6a079ed7d4c5fd4de15c5858",
+          "targetId": "static-controls",
+          "viewport": "duo-cover-landscape",
+          "mode": "light"
+        },
+        "static-controls-duo-unfolded-portrait": {
+          "file": "png/linux/static-controls-duo-unfolded-portrait.png",
+          "sha256": "66851b951d593e81ebe757752b115ea9df740e33d57ad56f4c66db246ba80ae4",
+          "targetId": "static-controls",
+          "viewport": "duo-unfolded-portrait",
+          "mode": "dark"
+        },
+        "static-controls-phone-landscape": {
+          "file": "png/linux/static-controls-phone-landscape.png",
+          "sha256": "880c3acba1d2dcd9ed2c47f165cf99be8ced5ccddea4e7ab7159a4b326c4d0f3",
+          "targetId": "static-controls",
+          "viewport": "phone-landscape",
+          "mode": "dark"
+        },
+        "static-marketing-desktop-dark": {
+          "file": "png/linux/static-marketing-desktop-dark.png",
+          "sha256": "36283a85bcbd7787535f4370013ea5a1eecb633444eaece1b4f7d76777f797d9",
+          "targetId": "static-marketing",
+          "viewport": "desktop",
+          "mode": "dark"
+        },
+        "static-marketing-duo-cover-portrait": {
+          "file": "png/linux/static-marketing-duo-cover-portrait.png",
+          "sha256": "5a16b28a831c9444cb68f864d7647f5bbf0af8d6648b9f2950a752b899ab06a2",
+          "targetId": "static-marketing",
+          "viewport": "duo-cover-portrait",
+          "mode": "dark"
+        },
+        "static-marketing-duo-unfolded-landscape": {
+          "file": "png/linux/static-marketing-duo-unfolded-landscape.png",
+          "sha256": "f260add616c13bb40cb68a74465035bf857e232e134fa079a208a73d1f492896",
+          "targetId": "static-marketing",
+          "viewport": "duo-unfolded-landscape",
+          "mode": "dark"
+        },
+        "static-marketing-phone-portrait": {
+          "file": "png/linux/static-marketing-phone-portrait.png",
+          "sha256": "2464fcb9d365cf28992041d027fb7959f610760200d9c128a9454f1b71908075",
+          "targetId": "static-marketing",
+          "viewport": "phone-portrait",
+          "mode": "dark"
+        }
+      }
+    }
+  }
+}

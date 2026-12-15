@@ -28,7 +28,8 @@
         "scripts/pack-package.mjs",
         "scripts/publish-npm.mjs",
         "scripts/verify-package-archive.mjs",
-        "scripts/test-design.mjs"
+        "scripts/test-design.mjs",
+        "scripts/update-baselines.mjs"
       ],
       "suites": ["design", "tooling"]
     },

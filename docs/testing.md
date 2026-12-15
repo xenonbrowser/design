@@ -5,6 +5,7 @@ The repository uses a pinned pnpm workspace with TypeScript 7 (`tsc`), Vitest, `
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm exec playwright-core install chromium-headless-shell
 git config core.hooksPath .githooks
 pnpm check
 ```
@@ -20,7 +21,7 @@ Run `pnpm audit --audit-level high` to check the lockfile, including development
 | --- | --- |
 | Root Markdown (`README.md`, `AGENTS.md`) and `docs/**/*.md` | Neither |
 | `NOTICE.md`, `src/**`, `tests/**` | `design` |
-| Packaging, publish, and design test runner scripts (`scripts/pack-package.mjs`, `scripts/publish-npm.mjs`, `scripts/verify-package-archive.mjs`, `scripts/test-design.mjs`) | `design` and `tooling` |
+| Packaging, baseline, publish, and design test runner scripts (`scripts/pack-package.mjs`, `scripts/publish-npm.mjs`, `scripts/verify-package-archive.mjs`, `scripts/test-design.mjs`, `scripts/update-baselines.mjs`) | `design` and `tooling` |
 | Other scripts, hooks, test rules, or duration limits | `tooling` |
 | Workflows, suite selection, toolchain configs, Node or pnpm inputs, or an unknown path | `design`, `tooling`, and `dependencies` |
 
@@ -32,8 +33,11 @@ while a release runs. Version tags cannot be moved or deleted.
 ## Suite commands
 
 - `pnpm run check:design` — runs `oxlint --deny-warnings`, `oxfmt --check`, `tsc --noEmit`, `pnpm run test:design`
-  (shared test rules, Vitest with JUnit duration check), `pnpm run pack:verify` (deterministic archive build and
-  verification), and `pnpm run publish:dry-run` (offline npm publish dry-run verifying tarball integrity parity).
+  (shared test rules, Vitest unit/contract/visual/accessibility/drift/update-proposal suites with JUnit duration check),
+  `pnpm run pack:verify` (deterministic archive build and verification), and `pnpm run publish:dry-run` (offline npm
+  publish dry-run verifying tarball integrity parity). Actionable visual and drift artifacts are written to
+  `dist/design-check-artifacts/` and uploaded in CI. See [docs/drift-checks.md](drift-checks.md) for baseline approval
+  and rollback procedures.
 - `pnpm run check:tooling` — runs `oxlint --deny-warnings`, `oxfmt --check`, `tsc --noEmit`, and `pnpm run test:tooling`
   (shared test rules, Node routing tests, and duration check).
 - `pnpm check` — checks commit whitespace on `HEAD`, then runs lint, format, typecheck, both test suites,
