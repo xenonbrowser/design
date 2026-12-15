@@ -6,6 +6,12 @@ export const THEMES = Object.freeze(["light", "dark"]);
 
 export const TREATMENTS = Object.freeze(["app", "marketing"]);
 
+export const DENSITIES = Object.freeze(["comfortable", "compact"]);
+
+export const STATUS_TONES = Object.freeze(["info", "success", "warning", "error"]);
+
+export const BUTTON_VARIANTS = Object.freeze(["icon", "primary", "secondary", "ghost", "danger"]);
+
 export const STYLE_EXPORTS = Object.freeze({
   default: "@xenonbrowser/design/styles",
   index: "@xenonbrowser/design/styles/index.css",
@@ -13,6 +19,7 @@ export const STYLE_EXPORTS = Object.freeze({
   tokens: "@xenonbrowser/design/styles/tokens.css",
   themes: "@xenonbrowser/design/styles/themes.css",
   base: "@xenonbrowser/design/styles/base.css",
+  controls: "@xenonbrowser/design/styles/controls.css",
 });
 
 export const ASSET_EXPORTS = Object.freeze({

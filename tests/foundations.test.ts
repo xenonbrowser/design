@@ -17,7 +17,14 @@ const REQUIRED_BRAND_ASSETS = [
   "fonts/Unbounded-LICENSE.txt",
 ] as const;
 
-const REQUIRED_STYLE_FILES = ["index.css", "fonts.css", "tokens.css", "themes.css", "base.css"] as const;
+const REQUIRED_STYLE_FILES = [
+  "index.css",
+  "fonts.css",
+  "tokens.css",
+  "themes.css",
+  "base.css",
+  "controls.css",
+] as const;
 
 const FORBIDDEN_ARTWORK_EXTENSIONS = [".png", ".webp", ".jpg", ".jpeg", ".mp4", ".webm", ".ico", ".icns"] as const;
 

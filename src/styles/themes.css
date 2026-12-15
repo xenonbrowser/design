@@ -4,6 +4,30 @@
     color-scheme: light dark;
   }
 
+  /* Restrained application geometry reset when nested inside a marketing surface. */
+  :where([data-xn-surface="marketing"], [data-xn-treatment="marketing"])
+    :where([data-xn-surface="app"], [data-xn-treatment="app"], [data-xn-surface="patterned"]) {
+    --xn-control-height: 2.5rem;
+    --xn-control-pad-inline: 0.75rem;
+    --xn-control-pad-block: 0.5rem;
+    --xn-control-radius: var(--xn-radius-sm);
+    --xn-control-button-radius: var(--xn-radius-sm);
+    --xn-control-font-size: var(--xn-text-sm);
+    --xn-section-gap: var(--xn-space-6);
+  }
+
+  /* Expressive marketing control geometry — adjusts scale tokens without duplicating control rules. */
+  [data-xn-surface="marketing"],
+  [data-xn-treatment="marketing"] {
+    --xn-control-height: 2.75rem;
+    --xn-control-pad-inline: 1.125rem;
+    --xn-control-pad-block: 0.625rem;
+    --xn-control-radius: var(--xn-radius-md);
+    --xn-control-button-radius: var(--xn-radius-pill);
+    --xn-control-font-size: 0.96rem;
+    --xn-section-gap: var(--xn-space-8);
+  }
+
   [data-xn-theme="light"] {
     color-scheme: light;
   }

@@ -14,6 +14,7 @@ Every shipped file in `@xenonbrowser/design` resolves locally from the pinned so
 | `src/styles/tokens.css` | Authoritative CSS custom property scale derived from `xenonbrowser/browser` `site/src/style.css` visual foundations. | Distributed with `@xenonbrowser/design`. |
 | `src/styles/themes.css` | Light and dark restrained application themes and atmospheric marketing themes derived from `xenonbrowser/browser` `site/src/style.css`. | Distributed with `@xenonbrowser/design`. |
 | `src/styles/base.css` | Scoped `[data-xn-surface]` foundation styles for `@xenonbrowser/design`. | Distributed with `@xenonbrowser/design`. |
+| `src/styles/controls.css` | Scoped `@layer xenon.controls` accessible control, navigation, row, filter, dialog, and status styles for `@xenonbrowser/design`. | Distributed with `@xenonbrowser/design`. |
 | `src/assets/surface-grid.svg` | Original geometric dot pattern of the Xenon Design project. | Distributed with `@xenonbrowser/design`. |
 | `src/assets/symbol.svg` | Faceted Xenon X symbol extracted verbatim from `xenonbrowser/browser` `site/src/symbol.svg` (originally the Symbol layer of the Xenon Browser app icon). | Shipped unchanged; do not alter the primary X mark geometry or gradients. Native app icons (`icon.png`), Open Graph images, and product screenshots remain outside this package. |
 | `src/assets/stars.svg` | Repeating starfield background extracted verbatim from `xenonbrowser/browser` `site/src/stars.svg`. | Distributed with `@xenonbrowser/design`. |

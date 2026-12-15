@@ -81,6 +81,21 @@
     --xn-focus-width: 2px;
     --xn-focus-offset: 2px;
 
+    /* Shared control geometry and density tokens (rem-based for proportional browser zoom). */
+    --xn-control-height: 2.5rem;
+    --xn-control-height-sm: 2rem;
+    --xn-control-min-target: 2.75rem;
+    --xn-control-pad-inline: 0.75rem;
+    --xn-control-pad-block: 0.5rem;
+    --xn-control-gap: 0.5rem;
+    --xn-control-radius: var(--xn-radius-sm);
+    --xn-control-button-radius: var(--xn-radius-sm);
+    --xn-control-font-size: var(--xn-text-sm);
+    --xn-control-border-width: 1px;
+    --xn-row-pad-block: 0.75rem;
+    --xn-row-pad-inline: 0.75rem;
+    --xn-section-gap: var(--xn-space-6);
+
     /* Layering / z-index scale. */
     --xn-z-behind: -1;
     --xn-z-base: 0;

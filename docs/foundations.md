@@ -18,7 +18,8 @@ The original Xenon Browser website (`xenon-browser/site/`) remains intact until 
   duration resets.
 - **`xenon.base`** (`base.css`): scoped surface, typography, link, inline code, focus visibility, atmospheric layer, and
   reduced-motion foundations.
-- **`xenon.controls`**: reserved for shared control foundations.
+- **`xenon.controls`** (`controls.css`): scoped accessible control, navigation, row, filter, dialog, and inline state
+  rules. See [docs/controls.md](controls.md).
 
 `@xenonbrowser/design` ships **no global reset** on `html`, `body`, or `*`. Every base rule is scoped to
 `[data-xn-surface]` so consumer layouts, print styles, and framework stylesheets remain undisturbed. Unlayered consumer

@@ -33,6 +33,7 @@ const REQUIRED_STYLE_EXPORTS = [
   "./styles/tokens.css",
   "./styles/themes.css",
   "./styles/base.css",
+  "./styles/controls.css",
 ] as const;
 
 const FORBIDDEN_LIFECYCLE_SCRIPTS = ["preinstall", "install", "postinstall", "prepare", "prepack", "postpack"] as const;
@@ -176,6 +177,7 @@ function resolveExportsViaNode(packageRoot: string): {
       "@xenonbrowser/design/styles/tokens.css",
       "@xenonbrowser/design/styles/themes.css",
       "@xenonbrowser/design/styles/base.css",
+      "@xenonbrowser/design/styles/controls.css",
       "@xenonbrowser/design/assets/surface-grid.svg",
       "@xenonbrowser/design/assets/symbol.svg",
       "@xenonbrowser/design/assets/stars.svg",
@@ -248,6 +250,7 @@ function buildStaticConsumerFixture(
     "@xenonbrowser/design/styles/tokens.css",
     "@xenonbrowser/design/styles/themes.css",
     "@xenonbrowser/design/styles/base.css",
+    "@xenonbrowser/design/styles/controls.css",
     "@xenonbrowser/design/assets/surface-grid.svg",
     "@xenonbrowser/design/assets/symbol.svg",
     "@xenonbrowser/design/assets/stars.svg",
@@ -289,10 +292,12 @@ function buildStaticConsumerFixture(
 
   const expectedStylesheets: Record<string, string> = {
     "index.html": "./vendor/xenon-design/styles/index.css",
+    "controls/index.html": "../vendor/xenon-design/styles/index.css",
     "nested/page/index.html": "../../vendor/xenon-design/styles/index.css",
   };
   const htmlPages = listFilesRecursive(outDir).filter((file) => file.endsWith(".html"));
   expect(htmlPages).toContain("index.html");
+  expect(htmlPages).toContain("controls/index.html");
   expect(htmlPages).toContain("nested/page/index.html");
 
   for (const htmlRel of htmlPages) {
@@ -307,6 +312,7 @@ function buildStaticConsumerFixture(
     expect(html.match(REMOTE_URL_PATTERN), `Remote URL in ${htmlRel}`).toBeNull();
     for (const match of html.matchAll(/(?:href|src)="([^"]+)"/gu)) {
       const ref = match[1];
+      if (ref.startsWith("#")) continue;
       expect(ref.startsWith("/"), `Root-relative URL ${ref} in ${htmlRel} breaks nested/offline builds`).toBe(false);
       const target = resolve(dirname(htmlPath), ref);
       expect(existsSync(target), `Unresolved local reference ${ref} in ${htmlRel}`).toBe(true);
@@ -357,6 +363,8 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
 
   await viteBuild({
     root: tempRoot,
+    mode: "production",
+    oxc: { jsx: { development: false } },
     base: "./",
     configFile: false,
     logLevel: "silent",
@@ -520,6 +528,7 @@ describe("@xenonbrowser/design package contract", () => {
     expect(archivedFiles).toContain("src/styles/tokens.css");
     expect(archivedFiles).toContain("src/styles/themes.css");
     expect(archivedFiles).toContain("src/styles/base.css");
+    expect(archivedFiles).toContain("src/styles/controls.css");
     expect(archivedFiles).toContain("src/assets/surface-grid.svg");
     expect(archivedFiles).toContain("src/assets/symbol.svg");
     expect(archivedFiles).toContain("src/assets/stars.svg");
