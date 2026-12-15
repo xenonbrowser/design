@@ -165,13 +165,20 @@ function buildModeInitScript({ isoString, mode, freezeMotion = false }) {
   return `(() => {
     const FIXED = ${Number.isFinite(fixedMs) ? fixedMs : 1768478400000};
     const RealDate = Date;
-    class FrozenDate extends RealDate {
-      constructor(...args) {
-        if (args.length === 0) super(FIXED);
-        else super(...args);
-      }
-      static now() { return FIXED; }
-    }
+    const FrozenDate = new Proxy(RealDate, {
+      apply() {
+        return new RealDate(FIXED).toString();
+      },
+      construct(target, args, newTarget) {
+        return args.length === 0
+          ? Reflect.construct(target, [FIXED], newTarget)
+          : Reflect.construct(target, args, newTarget);
+      },
+      get(target, prop, receiver) {
+        if (prop === "now") return () => FIXED;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
     globalThis.Date = FrozenDate;
     const desiredDir = ${JSON.stringify(nextDir)};
     const modeCss = ${JSON.stringify(cssText)};
@@ -714,8 +721,14 @@ export async function runBrowserAudit(config, options = {}) {
                     }
                     if (btn.getAttribute("data-xn-button") === "icon") {
                       const ariaLabel = btn.getAttribute("aria-label")?.trim() ?? "";
-                      const labelledBy = btn.getAttribute("aria-labelledby")?.trim() ?? "";
-                      const hasName = Boolean(ariaLabel) || Boolean(labelledBy && document.getElementById(labelledBy));
+                      const labelledByTokens = (btn.getAttribute("aria-labelledby") ?? "")
+                        .trim()
+                        .split(/\s+/u)
+                        .filter(Boolean);
+                      const hasValidLabelledBy =
+                        labelledByTokens.length > 0 &&
+                        labelledByTokens.every((id) => Boolean(document.getElementById(id)));
+                      const hasName = Boolean(ariaLabel) || hasValidLabelledBy;
                       if (!hasName) {
                         issues.push({
                           rule: "inaccessible-control",

@@ -462,7 +462,7 @@ describe("@xenonbrowser/design reusable visual, accessibility, and asset drift c
     );
     writeFileSync(
       join(sourceDriftDir, "src/form.html"),
-      '<!doctype html><html><body><label>Email <input type="email" /></label></body></html>',
+      '<!doctype html><html><head><link rel="canonical" href="https://example.invalid/page" /><link rel="alternate" hreflang="de" href="https://example.invalid/de/page" /></head><body><span id="act">Delete</span><span id="obj">item</span><button data-xn-button="icon" data-xn-tooltip="Delete item" aria-labelledby="act obj" type="button"><svg viewBox="0 0 24 24"></svg></button><label>Email <input type="email" /></label></body></html>',
       "utf8",
     );
     // Change a shared root token (--xn-control-min-target) while leaving marked theme blocks intact.
@@ -502,8 +502,10 @@ describe("@xenonbrowser/design reusable visual, accessibility, and asset drift c
     expect(driftRules).toContain("divergent-control");
     expect(driftRules).toContain("missing-audit-root");
     expect(driftRules).toContain("token-drift");
-    // Implicit <label>Email <input></label> must NOT trigger inaccessible-control.
+    // Implicit <label>Email <input></label>, multi-ID aria-labelledby, and non-fetching
+    // canonical/alternate <link> tags must NOT trigger false findings.
     expect(driftRules).not.toContain("inaccessible-control");
+    expect(driftRules).not.toContain("remote-runtime-load");
     expect(
       driftResult.sourceAudit.appliedExceptions.some((e) => e.file.endsWith("src/product/marketing-hero.css")),
     ).toBe(true);
@@ -516,7 +518,7 @@ describe("@xenonbrowser/design reusable visual, accessibility, and asset drift c
       join(decorativeFocusDir, "controls/index.html"),
       readFileSync(join(decorativeFocusDir, "controls/index.html"), "utf8").replace(
         "</head>",
-        "<style>[data-xn-surface] a, [data-xn-surface] button, [data-xn-surface] input { box-shadow: 0 1px 2px rgba(0,0,0,0.2); } [data-xn-surface] :focus-visible { outline: none !important; box-shadow: 0 1px 2px rgba(0,0,0,0.2) !important; }</style></head>",
+        "<script>window.__callableDate = Date();</script><style>[data-xn-surface] a, [data-xn-surface] button, [data-xn-surface] input { box-shadow: 0 1px 2px rgba(0,0,0,0.2); } [data-xn-surface] :focus-visible { outline: none !important; box-shadow: 0 1px 2px rgba(0,0,0,0.2) !important; }</style></head>",
       ),
       "utf8",
     );
@@ -540,6 +542,8 @@ describe("@xenonbrowser/design reusable visual, accessibility, and asset drift c
       );
       expect(failedUpdate.ok).toBe(false);
       expect(failedUpdate.browserAudit?.findings.map((f) => f.rule)).toContain("inaccessible-control");
+      // Callable Date() without `new` must not throw runtime-page-error under the frozen clock.
+      expect(failedUpdate.browserAudit?.findings.map((f) => f.rule)).not.toContain("runtime-page-error");
       // Existing committed baseline PNG must remain byte-for-byte untouched after failed approval.
       expect(readFileSync(join(seedBaselineDir, "controls-desktop-light.png")).equals(originalBaselineBytes)).toBe(
         true,

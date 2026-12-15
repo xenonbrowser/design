@@ -142,6 +142,44 @@ function parseDesignSpecifier(specifier, expectedRepo) {
  * @param {string} tagPrefix
  * @returns {ProposalIssue[]}
  */
+/**
+ * Verify that a lockfile resolved Git URL or reference points strictly to the trusted
+ * GitHub repository and exact 40-character commit SHA (rejecting spoofed origins or query tricks).
+ *
+ * @param {string} rawRef
+ * @param {string} expectedRepo
+ * @param {string} expectedCommit
+ * @returns {boolean}
+ */
+function isExactTrustedGitResolution(rawRef, expectedRepo, expectedCommit) {
+  const trimmed = rawRef.trim();
+  if (!trimmed) return false;
+  if (trimmed === `github:${expectedRepo}#${expectedCommit}`) {
+    return true;
+  }
+  const normalized = trimmed.startsWith("git+") ? trimmed.slice(4) : trimmed;
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port || parsed.search) {
+      return false;
+    }
+    if (parsed.hostname === "codeload.github.com") {
+      return !parsed.hash && parsed.pathname === `/${expectedRepo}/tar.gz/${expectedCommit}`;
+    }
+    if (parsed.hostname === "github.com") {
+      if (!parsed.hash && parsed.pathname === `/${expectedRepo}/archive/${expectedCommit}.tar.gz`) {
+        return true;
+      }
+      if (parsed.hash === `#${expectedCommit}` && parsed.pathname === `/${expectedRepo}.git`) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 function auditReleaseCatalog(releaseMetadata, expectedPackageName, tagPrefix) {
   /** @type {ProposalIssue[]} */
   const issues = [];
@@ -694,8 +732,9 @@ export function validateUpdateProposal(input) {
         resolvedEntries.length > 0 &&
         resolvedEntries.every((e) => {
           if (parsedSpec.kind === "github-commit") {
-            const resolvedText = `${e.version ?? ""} ${e.tarball ?? ""}`;
-            return resolvedText.includes(proposed.commit) && resolvedText.includes(expectedRepo);
+            const versionOk = !e.version || isExactTrustedGitResolution(e.version, expectedRepo, proposed.commit);
+            const tarballOk = !e.tarball || isExactTrustedGitResolution(e.tarball, expectedRepo, proposed.commit);
+            return Boolean(e.version || e.tarball) && versionOk && tarballOk;
           }
           if (parsedSpec.kind === "npm-exact" && resolvedVersion) {
             const versionOk = e.version === resolvedVersion;

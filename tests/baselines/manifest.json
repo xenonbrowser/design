@@ -119,7 +119,7 @@
         },
         "react-controls-phone-compact": {
           "file": "png/linux/react-controls-phone-compact.png",
-          "sha256": "370633455c9832c956f32c7cd19d7eca54f38803215d067e26546a924e8aa925",
+          "sha256": "2004d08a43fe8c81e6202ea0b74665f46099c6601c504edb87a7bdcef12d377a",
           "targetId": "react-vite-controls",
           "viewport": "phone-compact-portrait",
           "mode": "large-text"

@@ -510,6 +510,36 @@ packages:
     expect(staleResolvedRejected.ok).toBe(false);
     expect(staleResolvedRejected.issues.map((i) => i.code)).toContain("lockfile-mismatch");
 
+    // Hostile tarball origin containing repo and commit substrings must be rejected.
+    const hostileOriginLockfile = `lockfileVersion: '9.0'
+
+importers:
+  .:
+    dependencies:
+      '@xenonbrowser/design':
+        specifier: github:xenonbrowser/design#${COMMIT_B}
+        version: https://attacker.invalid/xenonbrowser/design/tar.gz/${COMMIT_B}
+
+packages:
+  '@xenonbrowser/design@https://attacker.invalid/xenonbrowser/design/tar.gz/${COMMIT_B}':
+    resolution: {tarball: https://attacker.invalid/xenonbrowser/design/tar.gz/${COMMIT_B}}
+`;
+    const hostileOriginRejected = validateUpdateProposal({
+      mode: "release",
+      proposed: {
+        version: "0.2.0",
+        tag: "v0.2.0",
+        commit: COMMIT_B,
+        specifier: `github:xenonbrowser/design#${COMMIT_B}`,
+      },
+      releaseMetadata: {
+        releases: [{ tag: "v0.2.0", version: "0.2.0", commit: COMMIT_B }],
+      },
+      lockfile: hostileOriginLockfile,
+    });
+    expect(hostileOriginRejected.ok).toBe(false);
+    expect(hostileOriginRejected.issues.map((i) => i.code)).toContain("lockfile-mismatch");
+
     // 9. Missing integrity in lockfile package entry must be rejected when expected integrity is known.
     const missingIntegrity = validateUpdateProposal({
       mode: "release",

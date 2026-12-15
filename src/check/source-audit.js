@@ -14,6 +14,32 @@ const STYLE_EXTS = new Set([".css"]);
 const MARKUP_EXTS = new Set([".html", ".htm"]);
 const CODE_EXTS = new Set([".css", ".html", ".htm", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"]);
 const ASSET_EXTS = new Set([".woff2", ".woff", ".ttf", ".otf", ".svg", ".png", ".webp", ".jpg", ".jpeg", ".ico"]);
+const FETCHING_LINK_RELS = new Set([
+  "stylesheet",
+  "preload",
+  "prefetch",
+  "modulepreload",
+  "preconnect",
+  "dns-prefetch",
+  "icon",
+  "shortcut",
+  "apple-touch-icon",
+  "mask-icon",
+  "manifest",
+]);
+
+/**
+ * Verify that an ARIA ID-reference list (`aria-labelledby`, `aria-describedby`) contains
+ * at least one token and every referenced ID exists in the document.
+ *
+ * @param {string | undefined} rawAttr
+ * @param {Set<string>} idSet
+ * @returns {boolean}
+ */
+function hasValidIdRefs(rawAttr, idSet) {
+  const tokens = (rawAttr ?? "").trim().split(/\s+/u).filter(Boolean);
+  return tokens.length > 0 && tokens.every((id) => idSet.has(id));
+}
 
 // Build remote URL regex dynamically so package source stays free of literal protocol-relative slashes.
 const REMOTE_URL_REGEX = new RegExp(`(?:https?:)?${"/".repeat(2)}[^\\s"')>]+`, "giu");
@@ -499,9 +525,11 @@ export function runSourceAudit(config) {
         const labelForIds = new Set(tags.filter((t) => t.name === "label" && t.attrs.for).map((t) => t.attrs.for));
 
         for (const tag of tags) {
-          // Runtime resource attributes (<link>, <script>, <img>, <source>, <iframe src>).
+          // Runtime resource attributes (fetching <link>, <script>, <img>, <source>, <iframe src>).
+          const linkRels = tag.name === "link" ? (tag.attrs.rel ?? "").toLowerCase().split(/\s+/u).filter(Boolean) : [];
+          const isFetchingLink = tag.name === "link" && linkRels.some((relToken) => FETCHING_LINK_RELS.has(relToken));
           const isRuntimeTag =
-            tag.name === "link" ||
+            isFetchingLink ||
             tag.name === "script" ||
             tag.name === "img" ||
             tag.name === "source" ||
@@ -577,8 +605,7 @@ export function runSourceAudit(config) {
             }
             if (tag.attrs["data-xn-button"] === "icon") {
               const hasName =
-                Boolean(tag.attrs["aria-label"]?.trim()) ||
-                Boolean(tag.attrs["aria-labelledby"]?.trim() && ids.has(tag.attrs["aria-labelledby"]));
+                Boolean(tag.attrs["aria-label"]?.trim()) || hasValidIdRefs(tag.attrs["aria-labelledby"], ids);
               if (!hasName) {
                 recordFinding(rel, {
                   rule: "inaccessible-control",
@@ -608,7 +635,7 @@ export function runSourceAudit(config) {
               tag.hasImplicitLabel ||
               Boolean(tag.attrs.id && labelForIds.has(tag.attrs.id)) ||
               Boolean(tag.attrs["aria-label"]?.trim()) ||
-              Boolean(tag.attrs["aria-labelledby"]?.trim() && ids.has(tag.attrs["aria-labelledby"]));
+              hasValidIdRefs(tag.attrs["aria-labelledby"], ids);
             if (!hasLabel) {
               recordFinding(rel, {
                 rule: "inaccessible-control",
@@ -618,8 +645,7 @@ export function runSourceAudit(config) {
               });
             }
             if (tag.attrs["aria-invalid"] === "true") {
-              const describedBy = (tag.attrs["aria-describedby"] ?? "").split(/\s+/u).filter(Boolean);
-              if (describedBy.length === 0 || describedBy.some((id) => !ids.has(id))) {
+              if (!hasValidIdRefs(tag.attrs["aria-describedby"], ids)) {
                 recordFinding(rel, {
                   rule: "inaccessible-control",
                   severity: "error",
@@ -632,8 +658,7 @@ export function runSourceAudit(config) {
 
           // Native dialog aria-labelledby.
           if (tag.name === "dialog" && "data-xn-dialog" in tag.attrs) {
-            const lb = tag.attrs["aria-labelledby"];
-            if (!lb || !ids.has(lb)) {
+            if (!hasValidIdRefs(tag.attrs["aria-labelledby"], ids)) {
               recordFinding(rel, {
                 rule: "inaccessible-control",
                 severity: "error",
@@ -645,7 +670,8 @@ export function runSourceAudit(config) {
 
           // Named <nav> landmark.
           if (tag.name === "nav") {
-            const hasName = Boolean(tag.attrs["aria-label"]?.trim()) || Boolean(tag.attrs["aria-labelledby"]?.trim());
+            const hasName =
+              Boolean(tag.attrs["aria-label"]?.trim()) || hasValidIdRefs(tag.attrs["aria-labelledby"], ids);
             if (!hasName) {
               recordFinding(rel, {
                 rule: "inaccessible-control",
