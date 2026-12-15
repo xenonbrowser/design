@@ -32,7 +32,8 @@ ships zero React or browser runtime dependencies.
 - `[data-xn-link="ghost"]` — inline flex link with no underline until hover.
 - `[data-xn-link="nav"]` — navigation link supporting `aria-current="page"` (horizontal underline accent in top bars;
   inline-start bar and subtle tint inside `[data-xn-nav="vertical"]`).
-- `[aria-disabled="true"]` — visually muted and non-interactive.
+- `[aria-disabled="true"]` — visually muted and suppresses pointer targeting (`pointer-events: none`); consumers must
+  omit `href` or prevent keyboard activation while a link is disabled.
 
 ### Buttons, icon buttons, and tooltips (`[data-xn-button]`, `[data-xn-tooltip]`)
 

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { build as viteBuild, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
 
@@ -444,6 +444,21 @@ describe("@xenonbrowser/design shared accessible controls and navigation", () =>
     expect(controlsCss).toContain("@media (pointer: coarse)");
     expect(controlsCss).toContain("@media print");
 
+    // Primary button hover must not erase the keyboard focus ring when both hovered and focused.
+    expect(controlsCss).toContain(
+      '[data-xn-button="primary"]:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"], :focus-visible)',
+    );
+    // Coarse-pointer minimum must cover comfortable density and appear after base [data-xn-select="compact"].
+    expect(controlsCss).toMatch(
+      /@media\s*\(pointer:\s*coarse\)\s*\{[\s\S]*\[data-xn-density="comfortable"\][\s\S]*--xn-control-height:\s*var\(--xn-control-min-target\)/u,
+    );
+    const compactSelectBaseIndex = controlsCss.indexOf('[data-xn-select="compact"] {\n    inline-size: auto;');
+    const compactSelectCoarseIndex = controlsCss.indexOf(
+      '@media (pointer: coarse) {\n    [data-xn-select="compact"] {\n      min-block-size: var(--xn-control-min-target);',
+    );
+    expect(compactSelectBaseIndex).toBeGreaterThan(-1);
+    expect(compactSelectCoarseIndex).toBeGreaterThan(compactSelectBaseIndex);
+
     // Control tokens live in tokens.css and use rem sizing so large text scales without clipping.
     const tokensCss = stripCssComments(readFileSync(join(STYLES_DIR, "tokens.css"), "utf8"));
     for (const token of [
@@ -486,18 +501,35 @@ describe("@xenonbrowser/design shared accessible controls and navigation", () =>
       expect("react-dom" in deps, `package.json ${field} must not depend on react-dom`).toBe(false);
     }
 
-    const reactFixturePath = join(FIXTURES_DIR, "vite-consumer/src/ControlsShowcase.tsx");
+    // Copy fixture and package into an isolated temp directory outside the checkout before rendering.
+    using isolatedPkg = mkdtempDisposableSync(join(tmpdir(), "xenon-design-controls-pkg-"));
+    using isolatedRender = mkdtempDisposableSync(join(tmpdir(), "xenon-design-controls-render-"));
+    const pkgCopy = copyPackageToDir(join(isolatedPkg.path, "pkg"));
+    const renderRoot = realpathSync(isolatedRender.path);
+    cpSync(join(FIXTURES_DIR, "vite-consumer"), renderRoot, { recursive: true });
+    const installedRenderPkg = join(renderRoot, "node_modules/@xenonbrowser/design");
+    mkdirSync(dirname(installedRenderPkg), { recursive: true });
+    cpSync(pkgCopy, installedRenderPkg, { recursive: true });
+
+    const reactFixturePath = join(renderRoot, "src/ControlsShowcase.tsx");
     expect(existsSync(reactFixturePath), "Missing React-compatible TSX fixture ControlsShowcase.tsx").toBe(true);
 
-    const { renderControlsShowcase } = (await import(reactFixturePath)) as {
+    const { renderControlsShowcase } = (await import(pathToFileURL(reactFixturePath).href)) as {
       renderControlsShowcase: () => string;
     };
     const renderedHtml = renderControlsShowcase();
-    assertAccessibleControlsHtml(renderedHtml, "vite-consumer/src/ControlsShowcase.tsx");
+    const hostHtml = readFileSync(join(renderRoot, "index.html"), "utf8");
+    const composedHtml = hostHtml.replace(
+      '<div data-xn-surface="app" data-xn-theme="light" id="app"></div>',
+      `<div data-xn-surface="app" data-xn-theme="light" id="app">${renderedHtml}</div>`,
+    );
+    expect(composedHtml, "Vite fixture host #app must not wrap the showcase in a duplicate <main>").toContain(
+      '<div data-xn-surface="app" data-xn-theme="light" id="app">',
+    );
+    expect(composedHtml.match(/<main\b/giu)?.length).toBe(1);
+    assertAccessibleControlsHtml(composedHtml, "vite-consumer composed document");
 
     // Verify Vite bundles the TSX consumer + consumer reset + print rules cleanly against the isolated package.
-    using isolatedPkg = mkdtempDisposableSync(join(tmpdir(), "xenon-design-controls-pkg-"));
-    const pkgCopy = copyPackageToDir(join(isolatedPkg.path, "pkg"));
     const built = await buildViteControlsConsumer(pkgCopy);
     expect(built.cssContent).toContain("[data-xn-button]");
     expect(built.cssContent).toContain("[data-xn-dialog]");

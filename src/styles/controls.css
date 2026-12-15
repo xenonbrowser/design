@@ -26,12 +26,9 @@
 
   @media (pointer: coarse) {
     [data-xn-surface],
-    [data-xn-density="compact"] {
+    [data-xn-density="compact"],
+    [data-xn-density="comfortable"] {
       --xn-control-height: var(--xn-control-min-target);
-    }
-
-    [data-xn-select="compact"] {
-      min-block-size: var(--xn-control-min-target);
     }
   }
 
@@ -315,6 +312,9 @@
   [data-xn-button="primary"]:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
     background-color: var(--xn-color-accent-hover);
     color: var(--xn-color-accent-text);
+  }
+
+  [data-xn-button="primary"]:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"], :focus-visible) {
     box-shadow: var(--xn-shadow-sm);
   }
 
@@ -578,6 +578,12 @@
     padding-block: var(--xn-space-1);
     padding-inline: var(--xn-space-2);
     font-size: var(--xn-text-sm);
+  }
+
+  @media (pointer: coarse) {
+    [data-xn-select="compact"] {
+      min-block-size: var(--xn-control-min-target);
+    }
   }
 
   [data-xn-input]::placeholder,
