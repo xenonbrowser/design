@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { writeReviewArtifacts } from "./artifacts.js";
 import { commitBaselineUpdates, launchPinnedBrowser, runBrowserAudit } from "./browser-audit.js";
 import {
@@ -65,6 +66,11 @@ export async function runDesignChecks(rawConfig, options = {}) {
     : undefined;
 
   const ok = sourceAudit.ok && (browserAudit ? browserAudit.ok : true);
+  if (config.visual.artifactDir) {
+    // Validate artifactDir is writable/creatable before publishing baseline updates on disk.
+    mkdirSync(config.visual.artifactDir, { recursive: true });
+  }
+  let baselinesCommitted = false;
   if (
     ok &&
     browserAudit &&
@@ -73,6 +79,7 @@ export async function runDesignChecks(rawConfig, options = {}) {
     browserAudit.stagedBaselines.length > 0
   ) {
     commitBaselineUpdates(config, browserAudit.browser, browserAudit.stagedBaselines);
+    baselinesCommitted = true;
     for (const vr of browserAudit.visualResults) {
       if (vr.status === "captured" && vr.baselinePath) {
         vr.status = "updated";
@@ -87,14 +94,27 @@ export async function runDesignChecks(rawConfig, options = {}) {
     browser: browserAudit?.browser,
     sourceAudit,
     browserAudit,
+    baselinesCommitted,
   };
 
-  const artifacts = config.visual.artifactDir
-    ? writeReviewArtifacts(report, config.visual.artifactDir, { saveEvidence: config.visual.saveEvidence })
-    : undefined;
+  let artifacts;
+  let artifactError;
+  if (config.visual.artifactDir) {
+    try {
+      artifacts = writeReviewArtifacts(report, config.visual.artifactDir, {
+        saveEvidence: config.visual.saveEvidence,
+      });
+    } catch (err) {
+      if (!baselinesCommitted) {
+        throw err;
+      }
+      artifactError = err instanceof Error ? err.message : String(err);
+    }
+  }
 
   return {
     ...report,
     artifacts,
+    ...(artifactError ? { artifactError } : {}),
   };
 }

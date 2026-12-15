@@ -540,6 +540,48 @@ packages:
     expect(hostileOriginRejected.ok).toBe(false);
     expect(hostileOriginRejected.issues.map((i) => i.code)).toContain("lockfile-mismatch");
 
+    // Current pin at same version with a different commit must be rejected as moved-release-mapping
+    // even when knownTagMappings is not separately provided.
+    const movedCurrentRelease = validateUpdateProposal({
+      mode: "release",
+      current: { version: "0.2.0", commit: COMMIT_A },
+      proposed: {
+        version: "0.2.0",
+        tag: "v0.2.0",
+        commit: COMMIT_B,
+        specifier: `github:xenonbrowser/design#${COMMIT_B}`,
+      },
+      releaseMetadata: {
+        releases: [{ tag: "v0.2.0", version: "0.2.0", commit: COMMIT_B }],
+      },
+    });
+    expect(movedCurrentRelease.ok).toBe(false);
+    expect(movedCurrentRelease.issues.map((i) => i.code)).toContain("moved-release-mapping");
+
+    // Exact npm pin with a non-registry resolution.tarball override must be rejected even without integrity.
+    const hostileNpmTarball = validateUpdateProposal({
+      mode: "release",
+      proposed: {
+        version: "0.2.0",
+        tag: "v0.2.0",
+        commit: COMMIT_B,
+        specifier: "0.2.0",
+      },
+      releaseMetadata: {
+        releases: [{ version: "0.2.0", tag: "v0.2.0", commit: COMMIT_B }],
+      },
+      lockfile: {
+        importers: { ".": { dependencies: { "@xenonbrowser/design": { specifier: "0.2.0", version: "0.2.0" } } } },
+        packages: {
+          "@xenonbrowser/design@0.2.0": {
+            resolution: { tarball: "https://attacker.invalid/xenonbrowser-design-0.2.0.tgz" },
+          },
+        },
+      },
+    });
+    expect(hostileNpmTarball.ok).toBe(false);
+    expect(hostileNpmTarball.issues.map((i) => i.code)).toContain("lockfile-mismatch");
+
     // 9. Missing integrity in lockfile package entry must be rejected when expected integrity is known.
     const missingIntegrity = validateUpdateProposal({
       mode: "release",
@@ -568,7 +610,8 @@ packages:
     expect(missingIntegrity.ok).toBe(false);
     expect(missingIntegrity.issues.map((i) => i.code)).toContain("lockfile-integrity-mismatch");
 
-    // 10. Release-tarball specifier with matching lockfile resolution and integrity must be accepted.
+    // 10. Release-tarball specifier with matching lockfile resolution and integrity must be accepted
+    // even when pnpm lockfile includes a multiline snapshots section without integrity fields.
     const tarballUrl = "https://github.com/xenonbrowser/design/releases/download/v0.2.0/xenonbrowser-design-0.2.0.tgz";
     const tarballLockfile = `lockfileVersion: '9.0'
 
@@ -582,6 +625,10 @@ importers:
 packages:
   '@xenonbrowser/design@${tarballUrl}':
     resolution: {tarball: ${tarballUrl}, integrity: ${INTEGRITY_B}}
+
+snapshots:
+  '@xenonbrowser/design@${tarballUrl}':
+    optional: false
 `;
     const tarballAccepted = validateUpdateProposal({
       mode: "release",
@@ -599,6 +646,34 @@ packages:
     });
     expect(tarballAccepted.ok, JSON.stringify(tarballAccepted.issues)).toBe(true);
     expect(tarballAccepted.action).toBe("update");
+
+    // Release-tarball lockfile where package key matches 0.2.0 but resolution.tarball points to 0.1.0 must fail.
+    const mismatchedTarball = validateUpdateProposal({
+      mode: "release",
+      proposed: {
+        version: "0.2.0",
+        tag: "v0.2.0",
+        commit: COMMIT_B,
+        specifier: tarballUrl,
+      },
+      releaseMetadata: {
+        releases: [{ tag: "v0.2.0", version: "0.2.0", commit: COMMIT_B }],
+      },
+      lockfile: {
+        importers: {
+          ".": { dependencies: { "@xenonbrowser/design": { specifier: tarballUrl, version: tarballUrl } } },
+        },
+        packages: {
+          [`@xenonbrowser/design@${tarballUrl}`]: {
+            resolution: {
+              tarball: "https://github.com/xenonbrowser/design/releases/download/v0.1.0/xenonbrowser-design-0.1.0.tgz",
+            },
+          },
+        },
+      },
+    });
+    expect(mismatchedTarball.ok).toBe(false);
+    expect(mismatchedTarball.issues.map((i) => i.code)).toContain("lockfile-mismatch");
   });
 
   it("validates an initial explicit commit pin before the first public release while rejecting floating refs", async () => {

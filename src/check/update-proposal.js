@@ -180,6 +180,40 @@ function isExactTrustedGitResolution(rawRef, expectedRepo, expectedCommit) {
   }
 }
 
+/**
+ * Verify that an optional tarball URL on an exact npm lockfile entry points strictly
+ * to the canonical npm registry archive for `@xenonbrowser/design` at `expectedVersion`.
+ *
+ * @param {string} rawTarball
+ * @param {string} expectedName
+ * @param {string} expectedVersion
+ * @returns {boolean}
+ */
+function isExactTrustedNpmTarball(rawTarball, expectedName, expectedVersion) {
+  const trimmed = rawTarball.trim();
+  if (!trimmed) return false;
+  const unscoped = expectedName.includes("/") ? expectedName.split("/")[1] : expectedName;
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port ||
+      parsed.search ||
+      parsed.hash
+    ) {
+      return false;
+    }
+    return (
+      parsed.hostname === "registry.npmjs.org" &&
+      parsed.pathname === `/${expectedName}/-/${unscoped}-${expectedVersion}.tgz`
+    );
+  } catch {
+    return false;
+  }
+}
+
 function auditReleaseCatalog(releaseMetadata, expectedPackageName, tagPrefix) {
   /** @type {ProposalIssue[]} */
   const issues = [];
@@ -320,9 +354,17 @@ function extractLockfileDesignEntries(lockfile, packageName) {
     "u",
   );
 
+  let currentSection = "";
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    if (depHeaderRe.test(line)) {
+    if (line.length > 0 && !/^\s/u.test(line)) {
+      const topMatch = line.match(/^([a-zA-Z0-9_-]+):\s*(?:#.*)?$/u);
+      if (topMatch) {
+        currentSection = topMatch[1];
+        continue;
+      }
+    }
+    if ((currentSection === "importers" || currentSection === "") && depHeaderRe.test(line)) {
       const indent = line.search(/\S/u);
       /** @type {{ source: "importer"; specifier?: string; version?: string }} */
       const entry = { source: "importer" };
@@ -342,7 +384,7 @@ function extractLockfileDesignEntries(lockfile, packageName) {
       continue;
     }
 
-    const pkgMatch = line.match(pkgHeaderRe);
+    const pkgMatch = currentSection === "packages" ? line.match(pkgHeaderRe) : null;
     if (pkgMatch) {
       const indent = line.search(/\S/u);
       const pkgVersionKey = pkgMatch[1] ?? pkgMatch[2] ?? pkgMatch[3];
@@ -738,22 +780,25 @@ export function validateUpdateProposal(input) {
           }
           if (parsedSpec.kind === "npm-exact" && resolvedVersion) {
             const versionOk = e.version === resolvedVersion;
+            const tarballOk = !e.tarball || isExactTrustedNpmTarball(e.tarball, expectedName, resolvedVersion);
             const integrityOk =
               !expectedIntegrity ||
               (e.source === "package"
                 ? e.integrity === expectedIntegrity
                 : !e.integrity || e.integrity === expectedIntegrity);
-            return versionOk && integrityOk;
+            return versionOk && tarballOk && integrityOk;
           }
           if (parsedSpec.kind === "release-tarball") {
             const expectedUrl = proposed.specifier.trim();
-            const tarballOk = e.version === expectedUrl || e.tarball === expectedUrl;
+            const versionOk = !e.version || e.version === expectedUrl;
+            const tarballOk = !e.tarball || e.tarball === expectedUrl;
+            const resolvedOk = Boolean(e.version || e.tarball) && versionOk && tarballOk;
             const integrityOk =
               !expectedIntegrity ||
               (e.source === "package"
                 ? e.integrity === expectedIntegrity
                 : !e.integrity || e.integrity === expectedIntegrity);
-            return tarballOk && integrityOk;
+            return resolvedOk && integrityOk;
           }
           return false;
         });
@@ -832,7 +877,14 @@ export function validateUpdateProposal(input) {
       reason = "Proposed revision matches current consumer pin";
     } else if (mode === "release" && input.current.version && resolvedVersion) {
       const cmp = compareSemver(resolvedVersion, input.current.version);
-      if (cmp < 0) {
+      if (cmp === 0 && input.current.commit && input.current.commit !== proposed.commit) {
+        if (!issues.some((i) => i.code === "moved-release-mapping")) {
+          issues.push({
+            code: "moved-release-mapping",
+            message: `Current pin for ${resolvedVersion} (${input.current.commit}) disagrees with proposed release commit ${proposed.commit}`,
+          });
+        }
+      } else if (cmp < 0) {
         if (proposed.allowRollback) {
           action = "rollback";
           reason = `Validated explicit rollback from ${input.current.version} to ${resolvedVersion}`;

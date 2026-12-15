@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, extname, join, matchesGlob, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, matchesGlob, relative, resolve, sep } from "node:path";
 import {
   extractCustomProperties,
   extractMarkedBlock,
@@ -65,9 +65,10 @@ const REMOTE_URL_REGEX = new RegExp(`(?:https?:)?${"/".repeat(2)}[^\\s"')>]+`, "
 /**
  * @param {string} dir
  * @param {string} prefix
+ * @param {Set<string>} [excludedDirs]
  * @returns {string[]}
  */
-function walkFiles(dir, prefix = "") {
+function walkFiles(dir, prefix = "", excludedDirs) {
   if (!existsSync(dir)) return [];
   const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
@@ -78,7 +79,9 @@ function walkFiles(dir, prefix = "") {
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
       if (IGNORED_DIRS.has(entry.name)) continue;
-      out.push(...walkFiles(join(dir, entry.name), rel));
+      const childAbs = join(dir, entry.name);
+      if (excludedDirs?.has(childAbs)) continue;
+      out.push(...walkFiles(childAbs, rel, excludedDirs));
     } else if (entry.isFile()) {
       out.push(rel);
     }
@@ -116,7 +119,7 @@ function isInsideVendoredDir(relPath, allowedVendoredDirs) {
 function parseStartTags(html) {
   /** @type {Array<{ name: string; attrs: Record<string, string>; raw: string; index: number; hasImplicitLabel: boolean; _labelFrame?: { hasAccessibleText: boolean } }>} */
   const tags = [];
-  /** @type {Array<{ contentStart: number; attrs: Record<string, string>; hasAccessibleText: boolean }>} */
+  /** @type {Array<{ contentStart: number; attrs: Record<string, string>; forId: string | null; claimedControl: boolean; hasAccessibleText: boolean }>} */
   const labelStack = [];
   const tagPattern = /<(\/?)([a-z][a-z0-9-]*)(\s[^<>]*)?(\/?)>/giu;
 
@@ -152,19 +155,36 @@ function parseStartTags(html) {
     }
 
     const enclosingLabel = labelStack.length > 0 ? labelStack[labelStack.length - 1] : undefined;
+    const isLabelableControl =
+      (name === "input" && attrs.type !== "hidden") ||
+      name === "select" ||
+      name === "textarea" ||
+      name === "button" ||
+      name === "meter" ||
+      name === "output" ||
+      name === "progress";
+
+    let matchedLabelFrame;
+    if (enclosingLabel && isLabelableControl && !enclosingLabel.forId && !enclosingLabel.claimedControl) {
+      enclosingLabel.claimedControl = true;
+      matchedLabelFrame = enclosingLabel;
+    }
+
     tags.push({
       name,
       attrs,
       raw: match[0],
       index: matchIndex,
       hasImplicitLabel: false,
-      _labelFrame: enclosingLabel,
+      _labelFrame: matchedLabelFrame,
     });
 
     if (name === "label" && !isSelfClosing) {
       labelStack.push({
         contentStart: matchIndex + match[0].length,
         attrs,
+        forId: attrs.for?.trim() || null,
+        claimedControl: false,
         hasAccessibleText: false,
       });
     }
@@ -273,7 +293,12 @@ export function runSourceAudit(config) {
       });
       continue;
     }
-    const files = walkFiles(root);
+    const excludedChildRoots = new Set(
+      scanRoots
+        .map((other) => other.root)
+        .filter((otherRoot) => otherRoot !== root && otherRoot.startsWith(`${root}${sep}`)),
+    );
+    const files = walkFiles(root, "", excludedChildRoots);
     let hasBundledUnbounded = false;
     let hasUnboundedLicense = false;
     let hasNoticeMd = false;
@@ -437,6 +462,14 @@ export function runSourceAudit(config) {
             }
 
             const actualScoped = extractScopedCustomProperties(seg.css);
+            /** @type {Set<string>} */
+            const canonicalTokenNames = new Set();
+            for (const props of Object.values(canonicalFile.markers)) {
+              for (const tok of Object.keys(props)) canonicalTokenNames.add(tok);
+            }
+            for (const props of Object.values(canonicalFile.scoped)) {
+              for (const tok of Object.keys(props)) canonicalTokenNames.add(tok);
+            }
             for (const [scopeKey, expectedProps] of Object.entries(canonicalFile.scoped)) {
               const actualProps = actualScoped[scopeKey];
               if (!actualProps) {
@@ -453,6 +486,18 @@ export function runSourceAudit(config) {
                     rule: "token-drift",
                     severity: "error",
                     message: `Token drift in ${scopeKey}: ${tok} expected "${expVal}", got "${String(actualProps[tok])}"`,
+                  });
+                }
+              }
+            }
+            for (const [scopeKey, extraProps] of Object.entries(actualScoped)) {
+              if (Object.hasOwn(canonicalFile.scoped, scopeKey)) continue;
+              for (const tok of Object.keys(extraProps)) {
+                if (canonicalTokenNames.has(tok)) {
+                  recordFinding(rel, {
+                    rule: "token-drift",
+                    severity: "error",
+                    message: `Unexpected canonical token override in added scope "${scopeKey}" of vendored ${base}: ${tok}`,
                   });
                 }
               }

@@ -304,6 +304,16 @@ export function validateDesignCheckConfig(rawConfig) {
         throw new Error(`Target "${rawTarget.id}" has snapshot missing id`);
       }
       const snapId = snap.id.trim();
+      if (
+        snapId === "__proto__" ||
+        snapId === "constructor" ||
+        snapId === "prototype" ||
+        snapId.includes("/") ||
+        snapId.includes("\\") ||
+        snapId.includes("..")
+      ) {
+        throw new Error(`Snapshot id "${snapId}" is invalid or reserved`);
+      }
       if (seenSnapshotIds.has(snapId)) {
         throw new Error(`Duplicate snapshot id "${snapId}" across configured targets`);
       }

@@ -223,6 +223,21 @@ describe("@xenonbrowser/design reusable visual, accessibility, and asset drift c
       }),
     ).toThrow(/Duplicate snapshot id/iu);
 
+    expect(() =>
+      mod.validateDesignCheckConfig({
+        consumer: "test-consumer",
+        targets: [
+          {
+            id: "reserved-snap",
+            kind: "static",
+            rootDir: REPO_ROOT,
+            viewports: ["desktop"],
+            snapshots: [{ id: "__proto__", viewport: "desktop", mode: "light" }],
+          },
+        ],
+      }),
+    ).toThrow(/invalid or reserved/iu);
+
     // Updating baselines while CI=true or without a documented approvalReason must be blocked.
     const prevCi = process.env.CI;
     process.env.CI = "true";

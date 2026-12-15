@@ -59,7 +59,14 @@ export function extractScopedCustomProperties(css) {
   for (let i = 0; i < cleaned.length; i += 1) {
     const ch = cleaned[i];
     if (ch === "{") {
-      const header = cleaned.slice(tokenStart, i).trim().replace(/\s+/gu, " ");
+      const segment = cleaned.slice(tokenStart, i);
+      const lastSemi = segment.lastIndexOf(";");
+      let headerSegment = segment;
+      if (lastSemi !== -1 && stack.length > 0) {
+        stack[stack.length - 1].declarations += segment.slice(0, lastSemi + 1);
+        headerSegment = segment.slice(lastSemi + 1);
+      }
+      const header = headerSegment.trim().replace(/\s+/gu, " ");
       stack.push({ header, declarations: "" });
       tokenStart = i + 1;
     } else if (ch === "}") {
@@ -90,7 +97,7 @@ export function extractScopedCustomProperties(css) {
 export function extractCustomProperties(cssBlock) {
   /** @type {Record<string, string>} */
   const props = {};
-  for (const match of stripCssComments(cssBlock).matchAll(/(--xn-[a-z0-9-]+)\s*:\s*([^;]+);/giu)) {
+  for (const match of stripCssComments(cssBlock).matchAll(/(--xn-[a-z0-9-]+)\s*:\s*([^;{}]+?)\s*(?:;|$)/giu)) {
     props[match[1]] = match[2].trim().replace(/\s+/gu, " ");
   }
   return props;

@@ -220,26 +220,36 @@ function buildModeInitScript({ isoString, mode, freezeMotion = false }) {
  * @param {(reqUrl: string) => void} onThirdPartyBlock
  */
 async function attachOfflineContextGuard(context, serverPort, onThirdPartyBlock) {
+  const isLoopbackAllowed = (/** @type {string} */ rawUrl) => {
+    try {
+      const parsed = new URL(rawUrl);
+      return (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") && Number(parsed.port) === serverPort;
+    } catch {
+      return false;
+    }
+  };
+
   await context.route("**/*", async (/** @type {any} */ route) => {
     const reqUrl = route.request().url();
-    if (reqUrl.startsWith("data:") || reqUrl.startsWith("blob:")) {
+    if (reqUrl.startsWith("data:") || reqUrl.startsWith("blob:") || isLoopbackAllowed(reqUrl)) {
       await route.continue();
       return;
-    }
-    try {
-      const parsed = new URL(reqUrl);
-      const isLocal =
-        (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") && Number(parsed.port) === serverPort;
-      if (isLocal) {
-        await route.continue();
-        return;
-      }
-    } catch {
-      // Fall through to block.
     }
     onThirdPartyBlock(reqUrl);
     await route.abort("blockedbyclient");
   });
+
+  if (typeof context.routeWebSocket === "function") {
+    await context.routeWebSocket("**/*", (/** @type {any} */ ws) => {
+      const wsUrl = String(ws.url());
+      if (isLoopbackAllowed(wsUrl)) {
+        ws.connectToServer();
+        return;
+      }
+      onThirdPartyBlock(wsUrl);
+      ws.close({ code: 1008, reason: "Blocked unexpected third-party WebSocket" });
+    });
+  }
 }
 
 /**
@@ -328,10 +338,7 @@ export function commitBaselineUpdates(config, browserInfo, stagedBaselines, pkgS
   assertBaselineUpdateAllowed(config);
   const spec = pkgSpec ?? loadPackageSpec(config.packageRoot);
 
-  for (const staged of stagedBaselines) {
-    writeFileAtomic(staged.baselinePath, staged.actualBuffer);
-  }
-
+  // Prepare and validate the full manifest BEFORE replacing any files on disk.
   const manifestPath = join(config.visual.baselineDir, "manifest.json");
   const existingManifest = existsSync(manifestPath)
     ? JSON.parse(readFileSync(manifestPath, "utf8"))
@@ -344,21 +351,35 @@ export function commitBaselineUpdates(config, browserInfo, stagedBaselines, pkgS
   existingManifest.packageVersion = spec.version;
   existingManifest.platforms = existingManifest.platforms ?? {};
   const existingPlatform = existingManifest.platforms[process.platform] ?? { snapshots: {} };
-  const nextSnapshots = { ...existingPlatform.snapshots };
-  for (const snap of stagedBaselines) {
-    nextSnapshots[snap.id] = {
-      file: `png/${process.platform}/${snap.id}.png`,
-      sha256: snap.sha256,
-      targetId: snap.targetId,
-      viewport: snap.viewport,
-      mode: snap.mode,
-    };
+  const nextSnapshots = Object.create(null);
+  if (existingPlatform.snapshots && typeof existingPlatform.snapshots === "object") {
+    for (const [k, v] of Object.entries(existingPlatform.snapshots)) {
+      Object.defineProperty(nextSnapshots, k, { value: v, enumerable: true, configurable: true, writable: true });
+    }
   }
-  const sortedSnapshots = Object.fromEntries(
-    Object.keys(nextSnapshots)
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-      .map((k) => [k, nextSnapshots[k]]),
-  );
+  for (const snap of stagedBaselines) {
+    Object.defineProperty(nextSnapshots, snap.id, {
+      value: {
+        file: `png/${process.platform}/${snap.id}.png`,
+        sha256: snap.sha256,
+        targetId: snap.targetId,
+        viewport: snap.viewport,
+        mode: snap.mode,
+      },
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  }
+  const sortedSnapshots = Object.create(null);
+  for (const k of Object.keys(nextSnapshots).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    Object.defineProperty(sortedSnapshots, k, {
+      value: nextSnapshots[k],
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  }
   existingManifest.platforms[process.platform] = {
     browserName: browserInfo.name,
     browserVersion: browserInfo.version,
@@ -367,7 +388,52 @@ export function commitBaselineUpdates(config, browserInfo, stagedBaselines, pkgS
     approvalReason: config.visual.approvalReason,
     snapshots: sortedSnapshots,
   };
-  writeFileAtomic(manifestPath, `${JSON.stringify(existingManifest, null, 2)}\n`);
+  const manifestJson = `${JSON.stringify(existingManifest, null, 2)}\n`;
+
+  /** @type {Array<{ targetPath: string; tmpPath: string; previousBytes: Buffer | null; content: Buffer | string }>} */
+  const planned = [
+    ...stagedBaselines.map((s) => ({
+      targetPath: s.baselinePath,
+      content: /** @type {Buffer | string} */ (s.actualBuffer),
+    })),
+    { targetPath: manifestPath, content: manifestJson },
+  ].map((item) => ({
+    targetPath: item.targetPath,
+    tmpPath: `${item.targetPath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`,
+    previousBytes: existsSync(item.targetPath) ? readFileSync(item.targetPath) : null,
+    content: item.content,
+  }));
+
+  /** @type {Array<{ targetPath: string; previousBytes: Buffer | null }>} */
+  const committed = [];
+  try {
+    // Stage every file next to its target before swapping any path into place.
+    for (const entry of planned) {
+      mkdirSync(dirname(entry.targetPath), { recursive: true });
+      writeFileSync(entry.tmpPath, entry.content);
+    }
+    for (const entry of planned) {
+      renameSync(entry.tmpPath, entry.targetPath);
+      committed.push({ targetPath: entry.targetPath, previousBytes: entry.previousBytes });
+    }
+  } catch (err) {
+    // Roll back already-swapped files to preserve the previous coherent baseline set.
+    for (const entry of planned) {
+      rmSync(entry.tmpPath, { force: true });
+    }
+    for (const done of committed.reverse()) {
+      try {
+        if (done.previousBytes !== null) {
+          writeFileAtomic(done.targetPath, done.previousBytes);
+        } else {
+          rmSync(done.targetPath, { force: true });
+        }
+      } catch {
+        // Best-effort rollback of remaining files.
+      }
+    }
+    throw err;
+  }
 }
 
 /**
@@ -449,14 +515,22 @@ export async function runBrowserAudit(config, options = {}) {
     };
   }
 
+  /** @type {string} */
+  let verifiedVersion = PINNED_BROWSER.browserVersion;
   if (options.sharedBrowser) {
-    await verifyPinnedBrowserVersion(options.sharedBrowser.browser, false);
+    verifiedVersion = await verifyPinnedBrowserVersion(options.sharedBrowser.browser, false);
   }
   const ownedBrowser = options.sharedBrowser ? null : await launchPinnedBrowser(options);
   const browserHandle = options.sharedBrowser ?? ownedBrowser;
   if (!browserHandle) {
     throw new Error("Failed to acquire browser instance");
   }
+  const verifiedBrowserInfo = {
+    name: PINNED_BROWSER.name,
+    version: ownedBrowser ? ownedBrowser.info.version : verifiedVersion,
+    platform: process.platform,
+    pinnedVersion: PINNED_BROWSER.browserVersion,
+  };
 
   const expectedTokenTables = {
     "app-light": pkgSpec.tokens.appLight,
@@ -593,7 +667,7 @@ export async function runBrowserAudit(config, options = {}) {
 
               // Evaluate DOM tokens, contrast, assets, accessibility, overflow, RTL, reduced motion, and large text.
               const evalResult = await page.evaluate(
-                (
+                async (
                   /** @type {{ currentMode: string; isTouch: boolean; expectedProfiles: string[]; colorSchemeNow: string; expectedViewportWidth: number }} */ {
                     currentMode,
                     isTouch,
@@ -632,10 +706,29 @@ export async function runBrowserAudit(config, options = {}) {
                     });
                   }
 
-                  // 2. Broken <img> elements & loaded Unbounded font.
-                  for (const img of document.querySelectorAll("img")) {
+                  // 2. Broken <img> elements (eagerly load deferred lazy images first) & loaded Unbounded font.
+                  const visibleImgs = [...document.querySelectorAll("img")].filter((img) => {
                     const style = getComputedStyle(img);
-                    if (style.display === "none" || style.visibility === "hidden") continue;
+                    return style.display !== "none" && style.visibility !== "hidden";
+                  });
+                  await Promise.all(
+                    visibleImgs.map(async (img) => {
+                      if (img.complete) return;
+                      if (img.loading === "lazy") {
+                        img.loading = "eager";
+                      }
+                      await new Promise((resolveImg) => {
+                        if (img.complete) {
+                          resolveImg(undefined);
+                          return;
+                        }
+                        const done = () => resolveImg(undefined);
+                        img.addEventListener("load", done, { once: true });
+                        img.addEventListener("error", done, { once: true });
+                      });
+                    }),
+                  );
+                  for (const img of visibleImgs) {
                     if (!img.complete || img.naturalWidth === 0) {
                       issues.push({
                         rule: "broken-runtime-asset",
@@ -710,7 +803,12 @@ export async function runBrowserAudit(config, options = {}) {
                     }
                   }
 
-                  // 4. Live accessible controls & coarse touch-target checks.
+                  // 4. Live accessible controls, form labels & coarse touch-target checks.
+                  const hasValidRenderedIdRefs = (/** @type {Element} */ el, /** @type {string} */ attr) => {
+                    const tokens = (el.getAttribute(attr) ?? "").trim().split(/\s+/u).filter(Boolean);
+                    return tokens.length > 0 && tokens.every((id) => Boolean(document.getElementById(id)));
+                  };
+
                   for (const btn of document.querySelectorAll("[data-xn-button]")) {
                     const tag = btn.tagName.toLowerCase();
                     if (tag !== "button" && !(tag === "a" && btn.hasAttribute("href"))) {
@@ -721,14 +819,7 @@ export async function runBrowserAudit(config, options = {}) {
                     }
                     if (btn.getAttribute("data-xn-button") === "icon") {
                       const ariaLabel = btn.getAttribute("aria-label")?.trim() ?? "";
-                      const labelledByTokens = (btn.getAttribute("aria-labelledby") ?? "")
-                        .trim()
-                        .split(/\s+/u)
-                        .filter(Boolean);
-                      const hasValidLabelledBy =
-                        labelledByTokens.length > 0 &&
-                        labelledByTokens.every((id) => Boolean(document.getElementById(id)));
-                      const hasName = Boolean(ariaLabel) || hasValidLabelledBy;
+                      const hasName = Boolean(ariaLabel) || hasValidRenderedIdRefs(btn, "aria-labelledby");
                       if (!hasName) {
                         issues.push({
                           rule: "inaccessible-control",
@@ -755,6 +846,62 @@ export async function runBrowserAudit(config, options = {}) {
                           });
                         }
                       }
+                    }
+                  }
+
+                  for (const ctrl of document.querySelectorAll("input, select, textarea")) {
+                    if (
+                      (ctrl instanceof HTMLInputElement && ctrl.type === "hidden") ||
+                      ctrl.getAttribute("tabindex") === "-1"
+                    ) {
+                      continue;
+                    }
+                    const ctrlStyle = getComputedStyle(ctrl);
+                    if (ctrlStyle.display === "none" || ctrlStyle.visibility === "hidden") continue;
+                    const rawLabels =
+                      "labels" in ctrl ? /** @type {NodeListOf<HTMLLabelElement> | null} */ (ctrl.labels) : null;
+                    const labels = rawLabels ? [...rawLabels] : [];
+                    const hasAssociatedLabel = labels.some(
+                      (lbl) => Boolean(lbl.textContent?.trim()) || Boolean(lbl.getAttribute("aria-label")?.trim()),
+                    );
+                    const hasName =
+                      hasAssociatedLabel ||
+                      Boolean(ctrl.getAttribute("aria-label")?.trim()) ||
+                      hasValidRenderedIdRefs(ctrl, "aria-labelledby");
+                    if (!hasName) {
+                      issues.push({
+                        rule: "inaccessible-control",
+                        message: `Rendered form control <${ctrl.tagName.toLowerCase()}> missing associated label`,
+                      });
+                    }
+                    if (
+                      ctrl.getAttribute("aria-invalid") === "true" &&
+                      !hasValidRenderedIdRefs(ctrl, "aria-describedby")
+                    ) {
+                      issues.push({
+                        rule: "inaccessible-control",
+                        message: `Rendered invalid form control <${ctrl.tagName.toLowerCase()}> missing valid aria-describedby reference`,
+                      });
+                    }
+                  }
+
+                  for (const dlg of document.querySelectorAll("dialog[data-xn-dialog]")) {
+                    if (!hasValidRenderedIdRefs(dlg, "aria-labelledby")) {
+                      issues.push({
+                        rule: "inaccessible-control",
+                        message: "Rendered dialog missing valid aria-labelledby target",
+                      });
+                    }
+                  }
+
+                  for (const nav of document.querySelectorAll("nav")) {
+                    const hasNavName =
+                      Boolean(nav.getAttribute("aria-label")?.trim()) || hasValidRenderedIdRefs(nav, "aria-labelledby");
+                    if (!hasNavName) {
+                      issues.push({
+                        rule: "inaccessible-control",
+                        message: "Rendered <nav> landmark missing accessible name (aria-label / aria-labelledby)",
+                      });
                     }
                   }
 
@@ -918,6 +1065,11 @@ export async function runBrowserAudit(config, options = {}) {
                     if (!el || el === document.body || el === document.documentElement) {
                       return { active: false, visibleIndicator: false, tag: "body" };
                     }
+                    if (typeof el.getAnimations === "function") {
+                      for (const anim of el.getAnimations()) {
+                        anim.finish();
+                      }
+                    }
                     const cs = getComputedStyle(el);
                     const before = /** @type {any} */ (window).__xnUnfocusedStyles__?.get(el);
                     const outlineWidth = Number.parseFloat(cs.outlineWidth) || 0;
@@ -932,8 +1084,40 @@ export async function runBrowserAudit(config, options = {}) {
                         cs.outlineStyle !== before.outlineStyle ||
                         cs.outlineWidth !== before.outlineWidth ||
                         cs.outlineColor !== before.outlineColor);
-                    const hasShadow = cs.boxShadow !== "none" && cs.boxShadow.trim().length > 0;
-                    const shadowChanged = Boolean(before && hasShadow && cs.boxShadow !== before.boxShadow);
+                    const hasVisibleShadow = (/** @type {string} */ shadowVal) => {
+                      const trimmed = shadowVal.trim();
+                      if (!trimmed || trimmed === "none") return false;
+                      // Split shadow layers on top-level commas and require at least one non-transparent layer.
+                      const layers = [];
+                      let depth = 0;
+                      let start = 0;
+                      for (let i = 0; i < trimmed.length; i += 1) {
+                        const c = trimmed[i];
+                        if (c === "(") depth += 1;
+                        else if (c === ")") depth = Math.max(0, depth - 1);
+                        else if (c === "," && depth === 0) {
+                          layers.push(trimmed.slice(start, i).trim());
+                          start = i + 1;
+                        }
+                      }
+                      layers.push(trimmed.slice(start).trim());
+                      return layers.some((layer) => {
+                        if (!layer || layer === "none" || /\btransparent\b/iu.test(layer)) return false;
+                        const rgba = layer.match(
+                          /rgba?\(\s*[\d.]+\s*[,\s]\s*[\d.]+\s*[,\s]\s*[\d.]+(?:\s*[,/]\s*([\d.]+%?))?\s*\)/iu,
+                        );
+                        if (rgba && rgba[1] !== undefined) {
+                          const alpha = rgba[1].endsWith("%")
+                            ? Number.parseFloat(rgba[1]) / 100
+                            : Number.parseFloat(rgba[1]);
+                          if (!(alpha > 0)) return false;
+                        }
+                        return true;
+                      });
+                    };
+                    const shadowChanged = Boolean(
+                      before && hasVisibleShadow(cs.boxShadow) && cs.boxShadow !== before.boxShadow,
+                    );
                     return {
                       active: true,
                       visibleIndicator: outlineChanged || shadowChanged,
@@ -1205,7 +1389,11 @@ export async function runBrowserAudit(config, options = {}) {
           const manifestPath = join(config.visual.baselineDir, "manifest.json");
           if (existsSync(manifestPath)) {
             const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-            const manifestRecord = manifest?.platforms?.[process.platform]?.snapshots?.[snap.id];
+            const platformSnaps = manifest?.platforms?.[process.platform]?.snapshots;
+            const manifestRecord =
+              platformSnaps && typeof platformSnaps === "object" && Object.hasOwn(platformSnaps, snap.id)
+                ? platformSnaps[snap.id]
+                : undefined;
             const diskBaselineSha = createHash("sha256").update(expectedBuffer).digest("hex");
             if (!manifestRecord) {
               targetFindings.push({
@@ -1224,6 +1412,24 @@ export async function runBrowserAudit(config, options = {}) {
                 viewport: snapViewport.id,
                 mode: snap.mode,
                 message: `Committed baseline "${snap.id}" belongs to target "${manifestRecord.targetId}", not "${target.id}".`,
+              });
+            } else if (manifestRecord.viewport && manifestRecord.viewport !== snapViewport.id) {
+              targetFindings.push({
+                rule: "baseline-manifest-mismatch",
+                severity: "error",
+                target: target.id,
+                viewport: snapViewport.id,
+                mode: snap.mode,
+                message: `Committed baseline "${snap.id}" viewport "${manifestRecord.viewport}" disagrees with configured viewport "${snapViewport.id}".`,
+              });
+            } else if (manifestRecord.mode && manifestRecord.mode !== snap.mode) {
+              targetFindings.push({
+                rule: "baseline-manifest-mismatch",
+                severity: "error",
+                target: target.id,
+                viewport: snapViewport.id,
+                mode: snap.mode,
+                message: `Committed baseline "${snap.id}" mode "${manifestRecord.mode}" disagrees with configured mode "${snap.mode}".`,
               });
             } else if (manifestRecord.sha256 !== diskBaselineSha) {
               targetFindings.push({
@@ -1321,7 +1527,7 @@ export async function runBrowserAudit(config, options = {}) {
     config.visual.updateBaselines &&
     stagedBaselines.length > 0
   ) {
-    commitBaselineUpdates(config, browserHandle.info, stagedBaselines, pkgSpec);
+    commitBaselineUpdates(config, verifiedBrowserInfo, stagedBaselines, pkgSpec);
     for (const vr of visualResults) {
       if (vr.status === "captured" && vr.baselinePath) {
         vr.status = "updated";
@@ -1331,7 +1537,7 @@ export async function runBrowserAudit(config, options = {}) {
 
   return {
     ok,
-    browser: browserHandle.info,
+    browser: verifiedBrowserInfo,
     findings,
     matrixResults,
     visualResults,
