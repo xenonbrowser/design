@@ -141,12 +141,6 @@ export async function buildIsolatedReactViteConsumer(fixturesDir, pkgDir, outDir
  *   pkgDir: string;
  *   staticDir: string;
  *   viteDistDir: string;
- *   viewportsByTarget?: { staticMarketing: string[]; staticControls: string[]; reactControls: string[] };
- *   modesByTarget?: {
- *     staticMarketing: import("../../src/check/index.js").CheckMode[];
- *     staticControls: import("../../src/check/index.js").CheckMode[];
- *     reactControls: import("../../src/check/index.js").CheckMode[];
- *   };
  *   baselineDir: string;
  *   artifactDir: string;
  *   updateBaselines?: boolean;
@@ -166,10 +160,8 @@ export function createRepoDesignCheckConfig(opts) {
         rootDir: opts.staticDir,
         entryPath: "index.html",
         profiles: [/** @type {const} */ ("marketing"), /** @type {const} */ ("app")],
-        viewports: opts.viewportsByTarget?.staticMarketing ?? [
-          ...new Set(REPO_SNAPSHOTS.staticMarketing.map((s) => s.viewport)),
-        ],
-        modes: opts.modesByTarget?.staticMarketing ?? [...new Set(REPO_SNAPSHOTS.staticMarketing.map((s) => s.mode))],
+        viewports: [...new Set(REPO_SNAPSHOTS.staticMarketing.map((s) => s.viewport))],
+        modes: [...new Set(REPO_SNAPSHOTS.staticMarketing.map((s) => s.mode))],
         snapshots: REPO_SNAPSHOTS.staticMarketing,
       },
       {
@@ -178,10 +170,8 @@ export function createRepoDesignCheckConfig(opts) {
         rootDir: opts.staticDir,
         entryPath: "controls/index.html",
         profiles: [/** @type {const} */ ("marketing"), /** @type {const} */ ("app")],
-        viewports: opts.viewportsByTarget?.staticControls ?? [
-          ...new Set(REPO_SNAPSHOTS.staticControls.map((s) => s.viewport)),
-        ],
-        modes: opts.modesByTarget?.staticControls ?? [...new Set(REPO_SNAPSHOTS.staticControls.map((s) => s.mode))],
+        viewports: [...new Set(REPO_SNAPSHOTS.staticControls.map((s) => s.viewport))],
+        modes: [...new Set(REPO_SNAPSHOTS.staticControls.map((s) => s.mode))],
         snapshots: REPO_SNAPSHOTS.staticControls,
       },
       {
@@ -190,10 +180,8 @@ export function createRepoDesignCheckConfig(opts) {
         rootDir: opts.viteDistDir,
         entryPath: "index.html",
         profiles: [/** @type {const} */ ("marketing"), /** @type {const} */ ("app")],
-        viewports: opts.viewportsByTarget?.reactControls ?? [
-          ...new Set(REPO_SNAPSHOTS.reactControls.map((s) => s.viewport)),
-        ],
-        modes: opts.modesByTarget?.reactControls ?? [...new Set(REPO_SNAPSHOTS.reactControls.map((s) => s.mode))],
+        viewports: [...new Set(REPO_SNAPSHOTS.reactControls.map((s) => s.viewport))],
+        modes: [...new Set(REPO_SNAPSHOTS.reactControls.map((s) => s.mode))],
         snapshots: REPO_SNAPSHOTS.reactControls,
       },
     ],
