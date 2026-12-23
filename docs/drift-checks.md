@@ -132,7 +132,8 @@ Every run with `visual.artifactDir` writes:
 - `captures/<id>.png` — exported when `saveEvidence: true`.
 
 In CI (`.github/workflows/ci.yml`), the `design` job uploads `dist/design-check-artifacts` as the
-`xenon-design-check-artifacts` workflow artifact on `if: always()`.
+`xenon-design-check-artifacts` workflow artifact on `if: always()`. The test suite writes one report per target, in
+`dist/design-check-artifacts/<target-id>/`.
 
 ### Approving a visual baseline change
 

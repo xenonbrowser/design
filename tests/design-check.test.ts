@@ -610,55 +610,65 @@ describe("@xenonbrowser/design reusable visual, accessibility, and asset drift c
     expect(closedFake).toBe(false);
   });
 
-  it("consumes the packaged checker from isolated static HTML and React/Vite fixtures across marketing/app profiles, full phone/Duo matrix, focus, reduced motion, large text, light/dark, RTL, and committed baselines", async () => {
-    expect(existsSync(CHECK_ENTRY), "Missing reusable checker entry src/check/index.js").toBe(true);
+  // One case per target: each audits every viewport and mode in software-rendered Chromium on CI, so a loop over
+  // all targets in one case adds their costs up against a single deadline.
+  it.each([
+    { targetId: "static-marketing", modes: ["light", "dark", "reduced-motion", "large-text", "rtl"], captures: 4 },
+    {
+      targetId: "static-controls",
+      modes: ["light", "dark", "reduced-motion", "large-text", "rtl", "keyboard-focus"],
+      captures: 5,
+    },
+    {
+      targetId: "react-vite-controls",
+      modes: ["light", "dark", "reduced-motion", "large-text", "rtl", "keyboard-focus"],
+      captures: 3,
+    },
+  ])(
+    "audits the isolated $targetId fixture with the packaged checker across profiles, the full viewport matrix, every mode, and committed baselines",
+    async ({ targetId, modes, captures }) => {
+      const mod = await loadCheckerFromDir(sharedPkgDir);
+      const sharedBrowser = await getSharedBrowser(mod);
 
-    const mod = await loadCheckerFromDir(sharedPkgDir);
-    const sharedBrowser = await getSharedBrowser(mod);
+      const allViewportIds = mod.VIEWPORT_MATRIX.map((v) => v.id);
+      const repoConfig = createRepoDesignCheckConfig({
+        pkgDir: sharedPkgDir,
+        staticDir: sharedStaticDir,
+        viteDistDir: sharedViteDistDir,
+        baselineDir: BASELINES_DIR,
+        artifactDir: join(REPO_ROOT, "dist/design-check-artifacts", targetId),
+        saveEvidence: true,
+      });
+      const config = {
+        ...repoConfig,
+        targets: (repoConfig.targets ?? [])
+          .filter((target) => target.id === targetId)
+          .map((target) => ({ ...target, viewports: allViewportIds, modes })),
+      };
 
-    const allViewportIds = mod.VIEWPORT_MATRIX.map((v) => v.id);
-    const config = createRepoDesignCheckConfig({
-      pkgDir: sharedPkgDir,
-      staticDir: sharedStaticDir,
-      viteDistDir: sharedViteDistDir,
-      viewportsByTarget: {
-        staticMarketing: allViewportIds,
-        staticControls: allViewportIds,
-        reactControls: allViewportIds,
-      },
-      modesByTarget: {
-        staticMarketing: ["light", "dark", "reduced-motion", "large-text", "rtl"],
-        staticControls: ["light", "dark", "reduced-motion", "large-text", "rtl", "keyboard-focus"],
-        reactControls: ["light", "dark", "reduced-motion", "large-text", "rtl", "keyboard-focus"],
-      },
-      baselineDir: BASELINES_DIR,
-      artifactDir: join(REPO_ROOT, "dist/design-check-artifacts"),
-      saveEvidence: true,
-    });
+      const report = await mod.runDesignChecks(config, { sharedBrowser, cwd: REPO_ROOT });
+      expect(
+        report.ok,
+        JSON.stringify({
+          source: report.sourceAudit.findings,
+          browser: report.browserAudit?.findings,
+          visual: report.browserAudit?.visualResults.filter((v) => v.status !== "matched"),
+        }),
+      ).toBe(true);
 
-    const run1 = await mod.runDesignChecks(config, { sharedBrowser, cwd: REPO_ROOT });
-    expect(
-      run1.ok,
-      JSON.stringify({
-        source: run1.sourceAudit.findings,
-        browser: run1.browserAudit?.findings,
-        visual: run1.browserAudit?.visualResults.filter((v) => v.status !== "matched"),
-      }),
-    ).toBe(true);
+      // Every profile, viewport, and mode combination ran.
+      const cells = (report.browserAudit?.matrixResults ?? []).map((m) => `${m.profile}/${m.viewport}/${m.mode}`);
+      const expectedCells = ["marketing", "app"].flatMap((profile) =>
+        allViewportIds.flatMap((viewport) => modes.map((mode) => `${profile}/${viewport}/${mode}`)),
+      );
+      expect(cells.toSorted()).toEqual(expectedCells.toSorted());
 
-    // Verify full coverage of profiles, viewports, and modes.
-    const matrix = run1.browserAudit?.matrixResults ?? [];
-    expect(new Set(matrix.map((m) => m.profile))).toEqual(new Set(["marketing", "app"]));
-    expect(new Set(matrix.map((m) => m.viewport))).toEqual(new Set(allViewportIds));
-    expect(new Set(matrix.map((m) => m.mode))).toEqual(
-      new Set(["light", "dark", "reduced-motion", "large-text", "rtl", "keyboard-focus"]),
-    );
-
-    // Artifacts were generated for inspection.
-    expect(existsSync(run1.artifacts?.reportJsonPath ?? "")).toBe(true);
-    expect(existsSync(run1.artifacts?.reportHtmlPath ?? "")).toBe(true);
-    expect((run1.artifacts?.captureFiles ?? []).length).toBe(12);
-  });
+      // Artifacts were generated for inspection.
+      expect(existsSync(report.artifacts?.reportJsonPath ?? "")).toBe(true);
+      expect(existsSync(report.artifacts?.reportHtmlPath ?? "")).toBe(true);
+      expect(report.artifacts?.captureFiles).toHaveLength(captures);
+    },
+  );
 
   it("verifies repeated-run deterministic visual stability against committed baselines with zero changed pixels", async () => {
     expect(existsSync(CHECK_ENTRY), "Missing reusable checker entry src/check/index.js").toBe(true);
