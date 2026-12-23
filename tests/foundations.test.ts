@@ -11,6 +11,8 @@ const ASSETS_DIR = join(SRC_DIR, "assets");
 const REQUIRED_BRAND_ASSETS = [
   "surface-grid.svg",
   "symbol.svg",
+  "sync-symbol.svg",
+  "sync-icon.svg",
   "stars.svg",
   "warp.svg",
   "fonts/Unbounded.woff2",
