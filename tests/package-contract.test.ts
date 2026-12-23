@@ -183,6 +183,8 @@ function resolveExportsViaNode(packageRoot: string): {
       "@xenonbrowser/design/styles/controls.css",
       "@xenonbrowser/design/assets/surface-grid.svg",
       "@xenonbrowser/design/assets/symbol.svg",
+      "@xenonbrowser/design/assets/sync-symbol.svg",
+      "@xenonbrowser/design/assets/sync-icon.svg",
       "@xenonbrowser/design/assets/stars.svg",
       "@xenonbrowser/design/assets/warp.svg",
       "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
@@ -256,6 +258,8 @@ function buildStaticConsumerFixture(
     "@xenonbrowser/design/styles/controls.css",
     "@xenonbrowser/design/assets/surface-grid.svg",
     "@xenonbrowser/design/assets/symbol.svg",
+    "@xenonbrowser/design/assets/sync-symbol.svg",
+    "@xenonbrowser/design/assets/sync-icon.svg",
     "@xenonbrowser/design/assets/stars.svg",
     "@xenonbrowser/design/assets/warp.svg",
     "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
@@ -552,6 +556,8 @@ describe("@xenonbrowser/design package contract", () => {
     expect(archivedFiles).toContain("src/styles/controls.css");
     expect(archivedFiles).toContain("src/assets/surface-grid.svg");
     expect(archivedFiles).toContain("src/assets/symbol.svg");
+    expect(archivedFiles).toContain("src/assets/sync-symbol.svg");
+    expect(archivedFiles).toContain("src/assets/sync-icon.svg");
     expect(archivedFiles).toContain("src/assets/stars.svg");
     expect(archivedFiles).toContain("src/assets/warp.svg");
     expect(archivedFiles).toContain("src/assets/fonts/Unbounded.woff2");

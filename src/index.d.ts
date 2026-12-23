@@ -27,6 +27,8 @@ export declare const STYLE_EXPORTS: Readonly<{
 export declare const ASSET_EXPORTS: Readonly<{
   readonly surfaceGrid: "@xenonbrowser/design/assets/surface-grid.svg";
   readonly symbol: "@xenonbrowser/design/assets/symbol.svg";
+  readonly syncSymbol: "@xenonbrowser/design/assets/sync-symbol.svg";
+  readonly syncIcon: "@xenonbrowser/design/assets/sync-icon.svg";
   readonly stars: "@xenonbrowser/design/assets/stars.svg";
   readonly warp: "@xenonbrowser/design/assets/warp.svg";
   readonly unboundedFont: "@xenonbrowser/design/assets/fonts/Unbounded.woff2";

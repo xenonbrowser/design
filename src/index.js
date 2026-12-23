@@ -27,6 +27,8 @@ export const STYLE_EXPORTS = Object.freeze({
 export const ASSET_EXPORTS = Object.freeze({
   surfaceGrid: "@xenonbrowser/design/assets/surface-grid.svg",
   symbol: "@xenonbrowser/design/assets/symbol.svg",
+  syncSymbol: "@xenonbrowser/design/assets/sync-symbol.svg",
+  syncIcon: "@xenonbrowser/design/assets/sync-icon.svg",
   stars: "@xenonbrowser/design/assets/stars.svg",
   warp: "@xenonbrowser/design/assets/warp.svg",
   unboundedFont: "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
