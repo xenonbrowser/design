@@ -3,6 +3,31 @@ import { cpSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { build as viteBuild } from "vite";
 
+const notices = ["NOTICE.md", "TRADEMARKS.md"];
+
+/** @param {string} repoRoot @param {string} destDir */
+export function copySourcePackage(repoRoot, destDir) {
+  mkdirSync(destDir, { recursive: true });
+  for (const rel of ["package.json", "README.md", ...notices, "src"]) {
+    cpSync(join(repoRoot, rel), join(destDir, rel), { recursive: true });
+  }
+  return destDir;
+}
+
+/** @type {import("vite").BuildOptions} */
+export const consumerBuild = {
+  outDir: "dist",
+  emptyOutDir: true,
+  assetsInlineLimit: 0,
+  rolldownOptions: {
+    output: {
+      // The notice and brand policy link to each other by filename.
+      assetFileNames: ({ names }) =>
+        names.some((name) => notices.includes(name)) ? "assets/[name][extname]" : "assets/[name]-[hash][extname]",
+    },
+  },
+};
+
 export const REPO_SNAPSHOTS = Object.freeze({
   staticMarketing: Object.freeze([
     Object.freeze({ id: "static-marketing-desktop-dark", viewport: "desktop", mode: /** @type {const} */ ("dark") }),
@@ -98,7 +123,7 @@ export function buildIsolatedStaticConsumer(fixturesDir, pkgDir, outDir) {
   const vendor = join(outDir, "vendor/xenon-design");
   cpSync(join(pkgDir, "src/styles"), join(vendor, "styles"), { recursive: true });
   cpSync(join(pkgDir, "src/assets"), join(vendor, "assets"), { recursive: true });
-  cpSync(join(pkgDir, "NOTICE.md"), join(vendor, "NOTICE.md"));
+  for (const file of notices) cpSync(join(pkgDir, file), join(vendor, file));
 }
 
 /**
@@ -124,11 +149,7 @@ export async function buildIsolatedReactViteConsumer(fixturesDir, pkgDir, outDir
     base: "./",
     configFile: false,
     logLevel: "silent",
-    build: {
-      outDir: "dist",
-      emptyOutDir: true,
-      assetsInlineLimit: 0,
-    },
+    build: consumerBuild,
   });
 
   return join(workspace, "dist");

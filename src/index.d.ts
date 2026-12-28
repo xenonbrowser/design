@@ -44,6 +44,7 @@ export declare const CHECK_EXPORTS: Readonly<{
 export declare const EXPORTS: Readonly<{
   readonly packageJson: "@xenonbrowser/design/package.json";
   readonly notice: "@xenonbrowser/design/NOTICE.md";
+  readonly trademarks: "@xenonbrowser/design/TRADEMARKS.md";
   readonly styles: typeof STYLE_EXPORTS;
   readonly assets: typeof ASSET_EXPORTS;
   readonly check: typeof CHECK_EXPORTS;

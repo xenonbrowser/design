@@ -19,7 +19,7 @@ software. Except as allowed below, all rights in them are reserved.
 
 This policy leaves software licenses, existing valid permissions, fair use and other legal rights
 intact. It imposes no additional conditions on GPL-covered material. Third-party assets retain
-their own terms, including the [Unbounded font license](src/assets/fonts/Unbounded-LICENSE.txt).
+their own terms, including the [Unbounded font terms](NOTICE.md).
 
 ## Using the artwork
 

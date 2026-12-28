@@ -19,6 +19,7 @@ import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import { build as viteBuild, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
+import { buildIsolatedStaticConsumer, consumerBuild, copySourcePackage } from "./baselines/snapshots.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PACK_SCRIPT = join(REPO_ROOT, "scripts/pack-package.mjs");
@@ -104,23 +105,6 @@ function extractTarball(tarballPath: string, destinationDir: string): string {
   return join(destinationDir, "package");
 }
 
-function copySourceOnlyPackage(destinationDir: string): string {
-  mkdirSync(destinationDir, { recursive: true });
-  const manifest = readPackageJson(REPO_ROOT);
-  for (const rel of ["package.json", "README.md", "NOTICE.md"]) {
-    const src = join(REPO_ROOT, rel);
-    if (existsSync(src)) {
-      cpSync(src, join(destinationDir, rel));
-    }
-  }
-  const srcDir = join(REPO_ROOT, "src");
-  if (existsSync(srcDir)) {
-    cpSync(srcDir, join(destinationDir, "src"), { recursive: true });
-  }
-  expect(manifest.name).toBe("@xenonbrowser/design");
-  return destinationDir;
-}
-
 function resolveExportTarget(pkgDir: string, specifier: string): string {
   const manifest = readPackageJson(pkgDir);
   const exportsMap = manifest.exports ?? {};
@@ -190,6 +174,7 @@ function resolveExportsViaNode(packageRoot: string): {
       "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
       "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt",
       "@xenonbrowser/design/NOTICE.md",
+      "@xenonbrowser/design/TRADEMARKS.md",
       "@xenonbrowser/design/package.json",
     ];
     const resolved = {};
@@ -230,6 +215,14 @@ function resolveExportsViaNode(packageRoot: string): {
   };
 }
 
+function checkBundledNotices(dir: string, packageRoot: string) {
+  const notice = join(dir, "NOTICE.md");
+  const policy = join(dir, "TRADEMARKS.md");
+  expect(readFileSync(notice, "utf8")).toContain("](TRADEMARKS.md)");
+  expect(sha256(policy)).toBe(sha256(join(packageRoot, "TRADEMARKS.md")));
+  expect(readFileSync(policy, "utf8")).toContain("](NOTICE.md)");
+}
+
 function buildStaticConsumerFixture(
   packageRoot: string,
   outDir: string,
@@ -238,14 +231,9 @@ function buildStaticConsumerFixture(
   outputFiles: string[];
   combinedCss: string;
 } {
-  const fixtureSrc = join(FIXTURES_DIR, "static-consumer");
-  cpSync(fixtureSrc, outDir, { recursive: true });
-
+  buildIsolatedStaticConsumer(FIXTURES_DIR, packageRoot, outDir);
   const vendorRoot = join(outDir, "vendor/xenon-design");
-  cpSync(join(packageRoot, "src/styles"), join(vendorRoot, "styles"), { recursive: true });
-  cpSync(join(packageRoot, "src/assets"), join(vendorRoot, "assets"), { recursive: true });
-  cpSync(join(packageRoot, "NOTICE.md"), join(vendorRoot, "NOTICE.md"));
-
+  checkBundledNotices(vendorRoot, packageRoot);
   const resolvedExports: Record<string, string> = {};
   for (const specifier of [
     "@xenonbrowser/design",
@@ -265,6 +253,7 @@ function buildStaticConsumerFixture(
     "@xenonbrowser/design/assets/fonts/Unbounded.woff2",
     "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt",
     "@xenonbrowser/design/NOTICE.md",
+    "@xenonbrowser/design/TRADEMARKS.md",
     "@xenonbrowser/design/package.json",
   ]) {
     const absPath = resolveExportTarget(packageRoot, specifier);
@@ -376,11 +365,7 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
     configFile: false,
     logLevel: "silent",
     plugins: [isolationGuard],
-    build: {
-      outDir: "dist",
-      emptyOutDir: true,
-      assetsInlineLimit: 0,
-    },
+    build: consumerBuild,
   });
 
   const distDir = join(tempRoot, "dist");
@@ -402,10 +387,7 @@ async function buildViteConsumerFixture(packageRoot: string): Promise<{
     assetFiles.some((file) => file.endsWith(".txt")),
     "Vite bundle missing Unbounded-LICENSE.txt",
   ).toBe(true);
-  expect(
-    assetFiles.some((file) => file.endsWith(".md")),
-    "Vite bundle missing NOTICE.md",
-  ).toBe(true);
+  checkBundledNotices(join(distDir, "assets"), packageRoot);
   expect(assetFiles.filter((file) => file.endsWith(".svg")).length).toBeGreaterThanOrEqual(4);
 
   const outputManifest: Record<string, string> = {};
@@ -579,7 +561,7 @@ describe("@xenonbrowser/design package contract", () => {
     using staged = mkdtempDisposableSync(join(tmpdir(), "xenon-design-edge-pkg-"));
     using out = mkdtempDisposableSync(join(tmpdir(), "xenon-design-edge-out-"));
 
-    const pkgCopy = copySourceOnlyPackage(join(staged.path, "pkg"));
+    const pkgCopy = copySourcePackage(REPO_ROOT, join(staged.path, "pkg"));
     const sampleSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"></svg>\n';
     writeFileSync(join(pkgCopy, "src/assets/my icon.svg"), sampleSvg, "utf8");
     writeFileSync(join(pkgCopy, "src/assets/icons.svg"), sampleSvg, "utf8");
@@ -632,7 +614,7 @@ describe("@xenonbrowser/design package contract", () => {
     const pkgVersion = readPackageJson(REPO_ROOT).version;
     const tgzPath = join(packRun.path, `xenonbrowser-design-${pkgVersion}.tgz`);
 
-    const sourcePkg = copySourceOnlyPackage(join(sourceRun.path, "pkg"));
+    const sourcePkg = copySourcePackage(REPO_ROOT, join(sourceRun.path, "pkg"));
     const archivePkg = extractTarball(tgzPath, archiveRun.path);
 
     const nodeFromSource = resolveExportsViaNode(sourcePkg);

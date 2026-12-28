@@ -23,6 +23,7 @@ See [Xenon marks and design assets](TRADEMARKS.md) for artwork permissions, prod
 | `@xenonbrowser/design/styles/controls.css` | `src/styles/controls.css` | Scoped accessible controls, navigation, rows, filters, dialogs, and inline states inside `@layer xenon.controls`. |
 | `@xenonbrowser/design/assets/*` | `src/assets/*` | Packaged static assets (`symbol.svg`, `stars.svg`, `warp.svg`, `surface-grid.svg`, `fonts/Unbounded.woff2`, `fonts/Unbounded-LICENSE.txt`). |
 | `@xenonbrowser/design/NOTICE.md` | `NOTICE.md` | Provenance, SIL OFL 1.1 notice, and redistribution terms for downstream bundles. |
+| `@xenonbrowser/design/TRADEMARKS.md` | `TRADEMARKS.md` | Brand artwork permissions and trademark policy. |
 | `@xenonbrowser/design/package.json` | `package.json` | Package identity, version, and export map for tooling checks. |
 
 Stylesheets declare `@layer xenon.tokens, xenon.base, xenon.controls;` so consumers can override tokens or layer local styles predictably without a global reset.
@@ -55,14 +56,35 @@ Alternatively, a consumer can install the reproducible release archive (`xenonbr
 
 ### Vite or bundler consumer
 
-Import the stylesheet in your application entry point and apply the scoped surface attribute. When redistributing the bundled `Unbounded.woff2` font, reference `@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt?url` and `@xenonbrowser/design/NOTICE.md?url` (or copy both files into your build output) so tree-shaking does not strip them:
+Import the stylesheet in your entry point. Use all three URLs in your credits or notice links so the bundler retains the font license, package notice and brand terms.
 
 ```ts
 import "@xenonbrowser/design/styles/index.css";
 import unboundedLicenseUrl from "@xenonbrowser/design/assets/fonts/Unbounded-LICENSE.txt?url";
 import noticeUrl from "@xenonbrowser/design/NOTICE.md?url";
+import trademarksUrl from "@xenonbrowser/design/TRADEMARKS.md?url";
 
-export const DESIGN_NOTICES = { unboundedLicenseUrl, noticeUrl } as const;
+export const DESIGN_NOTICES = { unboundedLicenseUrl, noticeUrl, trademarksUrl } as const;
+```
+
+The two Markdown files link to each other by filename. In Vite, keep them together as separate files with stable names. Merge these options into your Vite config, preserving any existing naming rules for other assets.
+
+```ts
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  build: {
+    assetsInlineLimit: 0,
+    rolldownOptions: {
+      output: {
+        assetFileNames: ({ names }) =>
+          names.some((name) => ["NOTICE.md", "TRADEMARKS.md"].includes(name))
+            ? "assets/[name][extname]"
+            : "assets/[name]-[hash][extname]",
+      },
+    },
+  },
+});
 ```
 
 ```html
@@ -71,7 +93,7 @@ export const DESIGN_NOTICES = { unboundedLicenseUrl, noticeUrl } as const;
 
 ### Static HTML consumer
 
-Resolve the packaged stylesheet, assets, and notice from `node_modules/@xenonbrowser/design` during the static site build, copy `styles/`, `assets/`, and `NOTICE.md` side by side into the static output directory so relative `url("../assets/...")` paths stay local and redistribution notices ship with `Unbounded.woff2`, and link the stylesheet:
+From `node_modules/@xenonbrowser/design`, copy `src/styles/` and `src/assets/` to `vendor/xenon-design/styles/` and `vendor/xenon-design/assets/`. Copy both `NOTICE.md` and `TRADEMARKS.md` into `vendor/xenon-design/` unchanged. This preserves the local stylesheet paths, the bundled font license and the links between notices.
 
 ```html
 <link rel="stylesheet" href="./vendor/xenon-design/styles/index.css" />
@@ -86,7 +108,7 @@ Local consumer fixtures in `tests/fixtures/` exercise both static and Vite build
 - **Drift, visual, accessibility, and update checks:** See [docs/drift-checks.md](docs/drift-checks.md) for the reusable checker config contract, desktop/phone/iPhone Duo viewport matrix, documented exceptions, review artifacts, baseline approval/rollback, and shared update-proposal validation helper.
 - **Compatibility and releases:** See [docs/releases.md](docs/releases.md) for the versioning contract, archive verification, and owner-dispatched tag-last release workflow.
 - **Rollback:** Consumers update and roll back independently by reverting the `@xenonbrowser/design` version, 40-character commit SHA, or archive URL in `package.json`, regenerating `pnpm-lock.yaml`, and re-running consumer checks.
-- **Notices:** See [NOTICE.md](NOTICE.md) for asset provenance and redistribution terms. Every packaged archive ships `NOTICE.md`.
+- **Notices:** See [NOTICE.md](NOTICE.md) for asset provenance and redistribution terms. Every packaged archive ships `NOTICE.md` and `TRADEMARKS.md` together.
 
 ## Contributing
 

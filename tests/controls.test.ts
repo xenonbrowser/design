@@ -13,6 +13,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build as viteBuild, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
+import { consumerBuild, copySourcePackage } from "./baselines/snapshots.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC_DIR = join(REPO_ROOT, "src");
@@ -322,15 +323,6 @@ function assertAccessibleControlsHtml(html: string, label: string): void {
   }
 }
 
-function copyPackageToDir(destDir: string): string {
-  mkdirSync(destDir, { recursive: true });
-  for (const rel of ["package.json", "README.md", "NOTICE.md"]) {
-    cpSync(join(REPO_ROOT, rel), join(destDir, rel));
-  }
-  cpSync(SRC_DIR, join(destDir, "src"), { recursive: true });
-  return destDir;
-}
-
 async function buildViteControlsConsumer(packageRoot: string): Promise<{
   cssContent: string;
   jsContent: string;
@@ -368,11 +360,7 @@ async function buildViteControlsConsumer(packageRoot: string): Promise<{
     configFile: false,
     logLevel: "silent",
     plugins: [isolationGuard],
-    build: {
-      outDir: "dist",
-      emptyOutDir: true,
-      assetsInlineLimit: 0,
-    },
+    build: consumerBuild,
   });
 
   const distDir = join(tempRoot, "dist");
@@ -504,7 +492,7 @@ describe("@xenonbrowser/design shared accessible controls and navigation", () =>
     // Copy fixture and package into an isolated temp directory outside the checkout before rendering.
     using isolatedPkg = mkdtempDisposableSync(join(tmpdir(), "xenon-design-controls-pkg-"));
     using isolatedRender = mkdtempDisposableSync(join(tmpdir(), "xenon-design-controls-render-"));
-    const pkgCopy = copyPackageToDir(join(isolatedPkg.path, "pkg"));
+    const pkgCopy = copySourcePackage(REPO_ROOT, join(isolatedPkg.path, "pkg"));
     const renderRoot = realpathSync(isolatedRender.path);
     cpSync(join(FIXTURES_DIR, "vite-consumer"), renderRoot, { recursive: true });
     const installedRenderPkg = join(renderRoot, "node_modules/@xenonbrowser/design");
@@ -543,8 +531,8 @@ describe("@xenonbrowser/design shared accessible controls and navigation", () =>
     using staticOutA = mkdtempDisposableSync(join(tmpdir(), "xenon-design-prop-static-a-"));
     using staticOutB = mkdtempDisposableSync(join(tmpdir(), "xenon-design-prop-static-b-"));
 
-    const pkgA = copyPackageToDir(join(pkgRunA.path, "pkg"));
-    const pkgB = copyPackageToDir(join(pkgRunB.path, "pkg"));
+    const pkgA = copySourcePackage(REPO_ROOT, join(pkgRunA.path, "pkg"));
+    const pkgB = copySourcePackage(REPO_ROOT, join(pkgRunB.path, "pkg"));
 
     const controlsBPath = join(pkgB, "src/styles/controls.css");
     expect(existsSync(controlsBPath), "Missing src/styles/controls.css for propagation check").toBe(true);
