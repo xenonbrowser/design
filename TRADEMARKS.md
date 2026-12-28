@@ -5,9 +5,10 @@ and asset exports grant no right to brand your own product as Xenon.
 
 ## Reserved rights
 
-We claim **Xenon**, **Xenon Browser**, **Xenon Sync**, the faceted **X**, the Sync orbit mark and
-our distinctive app icons as trademarks for our products and services. We reserve all trademark
-rights from each mark’s first use, including earlier versions and confusingly similar branding.
+We claim **Xenon**, **Xenon Browser**, **Xenon Accounts**, **Xenon Account**, **Xenon Sync**,
+the faceted **X**, the Sync orbit mark and our distinctive app icons as trademarks for our products
+and services. We reserve all trademark rights from each mark’s first use, including earlier
+versions and confusingly similar branding.
 Where GPLv3 applies, we decline to grant trademark rights in these marks under §7(e).
 
 We reserve all copyrights we hold in the independent Xenon brand artwork, including
