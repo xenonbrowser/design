@@ -14,6 +14,7 @@
     "src/index.js",
     "src/index.d.ts",
     "NOTICE.md",
+    "TRADEMARKS.md",
     "README.md"
   ],
   "exports": {

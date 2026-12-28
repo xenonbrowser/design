@@ -540,6 +540,7 @@ describe("@xenonbrowser/design package contract", () => {
     expect(archivedFiles).toContain("package.json");
     expect(archivedFiles).toContain("README.md");
     expect(archivedFiles).toContain("NOTICE.md");
+    expect(archivedFiles).toContain("TRADEMARKS.md");
     expect(archivedFiles).toContain("src/index.js");
     expect(archivedFiles).toContain("src/index.d.ts");
     expect(archivedFiles).toContain("src/check/index.js");

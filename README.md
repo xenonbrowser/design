@@ -4,6 +4,8 @@
 
 Each consumer bundles its own pinned copy so public sites, self-hosted dashboards, and extensions run offline with zero remote font hosts, CDN loaders, telemetry, or browser runtime dependencies.
 
+See [Xenon marks and design assets](TRADEMARKS.md) for artwork permissions, product branding and merchandise, and [Notices](NOTICE.md) for asset origins and third-party licenses.
+
 ## Public interface
 
 | Export | Target | Purpose |

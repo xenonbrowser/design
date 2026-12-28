@@ -21,7 +21,7 @@
       ],
       "suites": "*"
     },
-    { "paths": ["NOTICE.md", "src/**", "tests/**"], "suites": ["design"] },
+    { "paths": ["NOTICE.md", "TRADEMARKS.md", "src/**", "tests/**"], "suites": ["design"] },
     { "paths": ["*.md", "docs/**/*.md"], "suites": [] },
     {
       "paths": [

@@ -16,6 +16,7 @@ test("package source, notices, and design tests only run the design suite", () =
     "src/assets/surface-grid.svg",
     "tests/package-contract.test.ts",
     "NOTICE.md",
+    "TRADEMARKS.md",
   ]) {
     assert.deepEqual(suites(path), ["design"], path);
   }
