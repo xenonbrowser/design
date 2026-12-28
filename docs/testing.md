@@ -20,7 +20,7 @@ Run `pnpm audit --audit-level high` to check the lockfile, including development
 | Changed paths | Suites |
 | --- | --- |
 | Root Markdown (`README.md`, `AGENTS.md`) and `docs/**/*.md` | Neither |
-| `NOTICE.md`, `src/**`, `tests/**` | `design` |
+| `NOTICE.md`, `TRADEMARKS.md`, `src/**`, `tests/**` | `design` |
 | Packaging, baseline, publish, and design test runner scripts (`scripts/pack-package.mjs`, `scripts/publish-npm.mjs`, `scripts/verify-package-archive.mjs`, `scripts/test-design.mjs`, `scripts/update-baselines.mjs`) | `design` and `tooling` |
 | Other scripts, hooks, test rules, or duration limits | `tooling` |
 | Workflows, suite selection, toolchain configs, Node or pnpm inputs, or an unknown path | `design`, `tooling`, and `dependencies` |

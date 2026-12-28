@@ -2,6 +2,8 @@
 
 Xenon Design (`@xenonbrowser/design`) provides shared CSS tokens, themes, scoped foundation stylesheets, and static brand assets for Xenon Browser and Xenon Sync.
 
+Xenon reserves its trademark rights, including under GPLv3 §7(e) where applicable. Independent Xenon brand artwork is licensed separately. See [Xenon marks and design assets](TRADEMARKS.md) for current and historical designs, redistribution and merchandise.
+
 ## File provenance and redistribution
 
 Every shipped file in `@xenonbrowser/design` resolves locally from the pinned source tree, GitHub Release archive, or npm package with zero remote font loaders, third-party CDN references, or telemetry scripts.
@@ -17,7 +19,7 @@ Every shipped file in `@xenonbrowser/design` resolves locally from the pinned so
 | `src/styles/base.css` | Scoped `[data-xn-surface]` foundation styles for `@xenonbrowser/design`. | Distributed with `@xenonbrowser/design`. |
 | `src/styles/controls.css` | Scoped `@layer xenon.controls` accessible control, navigation, row, filter, dialog, and status styles for `@xenonbrowser/design`. | Distributed with `@xenonbrowser/design`. |
 | `src/assets/surface-grid.svg` | Original geometric dot pattern of the Xenon Design project. | Distributed with `@xenonbrowser/design`. |
-| `src/assets/symbol.svg` | Faceted Xenon X symbol extracted verbatim from `xenonbrowser/browser` `site/src/symbol.svg` (originally the Symbol layer of the Xenon Browser app icon). | Shipped unchanged; do not alter the primary X mark geometry or gradients. Native app icons (`icon.png`), Open Graph images, and product screenshots remain outside this package. |
+| `src/assets/symbol.svg` | Faceted Xenon X symbol extracted verbatim from `xenonbrowser/browser` `site/src/symbol.svg` (originally the Symbol layer of the Xenon Browser app icon). | For public identification, preserve the X geometry and gradients. Native app icons (`icon.png`), Open Graph images, and product screenshots remain outside this package. |
 | `src/assets/sync-symbol.svg` | Original Xenon Sync Warp Orbit brand mark of the Xenon Design project, combining `src/assets/symbol.svg` with a faceted 3D orbital sync ring. | Distributed with `@xenonbrowser/design`. |
 | `src/assets/sync-icon.svg` | Original Xenon Sync rounded-square SVG app icon of the Xenon Design project, placing `src/assets/sync-symbol.svg` over the cosmic indigo warp field. | Distributed with `@xenonbrowser/design`. |
 | `src/assets/stars.svg` | Repeating starfield background extracted verbatim from `xenonbrowser/browser` `site/src/stars.svg`. | Distributed with `@xenonbrowser/design`. |

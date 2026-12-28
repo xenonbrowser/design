@@ -334,9 +334,9 @@ export function loadPackageSpec(packageRoot) {
     const full = join(stylesDir, rel);
     fileChecksums[`src/styles/${rel}`] = createHash("sha256").update(readFileSync(full)).digest("hex");
   }
-  const noticePath = join(packageRoot, "NOTICE.md");
-  if (existsSync(noticePath)) {
-    fileChecksums["NOTICE.md"] = createHash("sha256").update(readFileSync(noticePath)).digest("hex");
+  for (const file of ["NOTICE.md", "TRADEMARKS.md"]) {
+    const path = join(packageRoot, file);
+    if (existsSync(path)) fileChecksums[file] = createHash("sha256").update(readFileSync(path)).digest("hex");
   }
 
   return {

@@ -7,6 +7,7 @@ npm publish token is required.
 ## Compatibility contract
 
 - **Public exports:** Consumers import only documented subpaths in `package.json` `"exports"` (`@xenonbrowser/design`,
+  `@xenonbrowser/design/NOTICE.md`, `@xenonbrowser/design/TRADEMARKS.md`,
   `@xenonbrowser/design/styles`, `@xenonbrowser/design/styles/*.css`, `@xenonbrowser/design/assets/*`, `@xenonbrowser/design/package.json`).
   Internal layout outside `"exports"` is not part of the public contract.
 - **CSS cascade layers:** `@xenonbrowser/design/styles/index.css` declares `@layer xenon.tokens, xenon.base, xenon.controls;`
